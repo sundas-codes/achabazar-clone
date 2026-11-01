@@ -7,7 +7,7 @@ from .serializers import CategorySerializer, ProductSerializer
 
 
 class CategoryListView(ListAPIView):
-    queryset = Category.objects.all()
+    queryset = Category.objects.filter(parent=None)
     serializer_class = CategorySerializer
 
 

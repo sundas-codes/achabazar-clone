@@ -1,11 +1,17 @@
 from rest_framework import serializers
 from .models import Category, Product
 
-
-class CategorySerializer(serializers.ModelSerializer):
+class SubcategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ["id", "name", "parent", "image", "is_featured"]
+        fields = ["id", "name", "image"]
+
+class CategorySerializer(serializers.ModelSerializer):
+    subcategories = SubcategorySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Category
+        fields = ["id", "name", "parent", "image", "is_featured", "subcategories"]
 
 
 class ProductSerializer(serializers.ModelSerializer):
