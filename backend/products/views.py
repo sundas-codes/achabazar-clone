@@ -28,6 +28,14 @@ class ProductListView(ListAPIView):
         if featured == "true":
             queryset = queryset.filter(is_featured=True)
 
+        search = self.request.query_params.get("search")
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(category__name__icontains=search)
+                | Q(description__icontains=search)
+            )
+
         return queryset
     
 
