@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.db.models import Q
 
 # Create your views here.
 from rest_framework.generics import ListAPIView, RetrieveAPIView
@@ -12,9 +13,18 @@ class CategoryListView(ListAPIView):
 
 
 class ProductListView(ListAPIView):
-    queryset = Product.objects.all()
+    
     serializer_class = ProductSerializer
 
+    def get_queryset(self):
+        queryset = Product.objects.all()
+        category_id = self.request.query_params.get("category")
+        if category_id:
+            queryset = queryset.filter(
+                Q(category_id=category_id) | Q(category__parent_id=category_id)
+            )
+        return queryset
+    
 
 class ProductDetailView(RetrieveAPIView):
     queryset = Product.objects.all()
