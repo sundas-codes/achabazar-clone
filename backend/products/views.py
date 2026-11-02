@@ -23,6 +23,11 @@ class ProductListView(ListAPIView):
             queryset = queryset.filter(
                 Q(category_id=category_id) | Q(category__parent_id=category_id)
             )
+
+        featured = self.request.query_params.get("featured")
+        if featured == "true":
+            queryset = queryset.filter(is_featured=True)
+
         return queryset
     
 
