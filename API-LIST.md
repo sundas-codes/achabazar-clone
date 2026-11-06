@@ -56,7 +56,50 @@ Misaal jawab (ek product):
 
 Note: `price` aur `discount_price` text me aate hain (`"420.00"`), `discount_price` khali ho to `null`.
 
+
+
+
+
+## Auth (register aur login)
+
+Dono `POST` hain (data bhejna hota hai). Body JSON me bhejo.
+
+| URL | Kaam | Body me kya bhejna hai |
+|---|---|---|
+| `/api/auth/register/` | Naya account banana | `username`, `email`, `password` |
+| `/api/auth/login/` | Login karna | `username`, `password` |
+
+Username me **space nahi** chalta (sirf huroof, number aur `@ . + - _`). Password kam az kam 6 akshar.
+
+Register ka jawab (`201 Created`):
+
+```json
+{
+  "user": { "id": 2, "username": "sundas_tariq", "email": "sundas@example.com" },
+  "token": "93c0c835483f098b1d6e0cb85227dbbc38c6aa..."
+}
+```
+
+Login ka jawab (`200 OK`):
+
+```json
+{ "token": "93c0c835483f098b1d6e0cb85227dbbc38c6aa..." }
+```
+
+Galat password par login `400` deta hai:
+
+```json
+{ "non_field_errors": ["Unable to log in with provided credentials."] }
+```
+
+### Token kaise istemal karna hai
+
+Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko login chahiye (jaise cart/orders, jab banengi) un ki **har request ke header me** ye bhejo:
+
+```
+Authorization: Token 93c0c835483f098b1d6e0cb85227dbbc38c6aa...
+```
+
 ## Aane wali APIs (abhi nahi bani)
 
-- Register / Login
 - Orders (Cash on Delivery)
