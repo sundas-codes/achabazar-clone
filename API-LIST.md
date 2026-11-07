@@ -100,6 +100,35 @@ Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko
 Authorization: Token 93c0c835483f098b1d6e0cb85227dbbc38c6aa...
 ```
 
+## Categories
+
+| URL | Kya deta hai |
+|---|---|
+| `/api/categories/` | Sirf main categories (10), har ek ke andar `subcategories` ki list |
+| `/api/categories/?featured=true` | Sirf wo main categories jo admin me "featured" hain (home page ke liye) |
+| `/api/categories/<slug>/` | Ek category (main ya sub) **slug** se, jaise `/api/categories/milk-dairy/` |
+
+Slug URL ke liye chhota naam hai (`milk-dairy`, `fresh-fruits`). Category ka link `/category/<slug>` isi se banao. Main categories id ke hisaab se tarteeb me aati hain.
+
+Misaal jawab (`/api/categories/`):
+
+```json
+{
+  "id": 8,
+  "name": "Milk & Dairy",
+  "slug": "milk-dairy",
+  "parent": null,
+  "image": "http://127.0.0.1:8000/media/categories/milk-dairy.jpg",
+  "is_featured": true,
+  "subcategories": [
+    { "id": 31, "name": "Butter & Ghee", "slug": "butter-ghee", "image": "..." }
+  ]
+}
+```
+
+Note: `image` khali (`null`) ho sakti hai, us waqt placeholder dikhao. Kisi category ke products ke liye us ki `id` se `/api/products/?category=<id>` use karo.
+
+
 ## Aane wali APIs (abhi nahi bani)
 
 - Orders (Cash on Delivery)

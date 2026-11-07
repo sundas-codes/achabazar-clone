@@ -1,5 +1,5 @@
 from django.db import models
-
+from django.utils.text import slugify
 # Create your models here.
 
 class Category(models.Model):
@@ -9,9 +9,21 @@ class Category(models.Model):
     )
     image = models.ImageField(upload_to="categories/", blank=True, null=True)
     is_featured = models.BooleanField(default=False)
+    slug = models.SlugField(max_length=100, unique=True, blank=True, null=True)
 
     class Meta:
         verbose_name_plural = "Categories"
+        
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name)
+            slug = base
+            n = 2
+            while Category.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{n}"
+                n += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
