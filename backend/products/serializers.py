@@ -4,14 +4,14 @@ from .models import Category, Product
 class SubcategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ["id", "name", "image"]
+        fields = ["id", "name", "slug", "image"]
 
 class CategorySerializer(serializers.ModelSerializer):
     subcategories = SubcategorySerializer(many=True, read_only=True)
 
     class Meta:
         model = Category
-        fields = ["id", "name", "parent", "image", "is_featured", "subcategories"]
+        fields = ["id", "name", "slug", "parent", "image", "is_featured", "subcategories"]
 
 
 class ProductSerializer(serializers.ModelSerializer):

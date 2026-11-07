@@ -8,8 +8,18 @@ from .serializers import CategorySerializer, ProductSerializer
 
 
 class CategoryListView(ListAPIView):
-    queryset = Category.objects.filter(parent=None)
     serializer_class = CategorySerializer
+
+    def get_queryset(self):
+        queryset = Category.objects.filter(parent=None).order_by("id")
+        if self.request.query_params.get("featured") == "true":
+            queryset = queryset.filter(is_featured=True)
+        return queryset
+
+class CategoryDetailView(RetrieveAPIView):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    lookup_field = "slug"
 
 
 class ProductListView(ListAPIView):
