@@ -129,6 +129,61 @@ Misaal jawab (`/api/categories/`):
 Note: `image` khali (`null`) ho sakti hai, us waqt placeholder dikhao. Kisi category ke products ke liye us ki `id` se `/api/products/?category=<id>` use karo.
 
 
+## Products
+
+| URL | Kaam |
+|---|---|
+| `/api/products/` | Saare products |
+| `/api/products/?category=<id>` | Category ke products (main category ki id do to uski subcategories ke bhi aate hain) |
+| `/api/products/?featured=true` | Sirf featured products |
+| `/api/products/?search=<text>` | Naam, category ya description me dhoondo |
+| `/api/products/?limit=<number>` | Sirf itne products do (jaise `?category=7&limit=10`) |
+| `/api/products/<id>/` | Ek product ki detail |
+
+Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
+
+### Product ke fields
+
+| Field | Matlab |
+|---|---|
+| `price` | Asli price |
+| `discount_price` | Sale wali price (`null` agar discount nahi) |
+| `final_price` | Customer ko jo dena hai (discount ho to wo, warna `price`) |
+| `discount_percent` | Kitne % sasta (discount na ho to `0`) |
+| `rating` | 0 se 5 tak, jaise `4.5` |
+| `reviews_count` | Kitne reviews hain |
+| `image` | Poora URL, jaise `http://127.0.0.1:8000/media/products/banana.jpg` |
+
+`price`, `final_price`, `rating` number me aate hain, text me nahi.
+
+```json
+{
+  "id": 4,
+  "name": "Brown Bread 450g",
+  "category": 39,
+  "description": "Healthy whole wheat bread",
+  "price": 200.0,
+  "discount_price": 180.0,
+  "final_price": 180.0,
+  "discount_percent": 10,
+  "stock": 25,
+  "image": "http://127.0.0.1:8000/media/products/brown-bread.jpg",
+  "is_featured": false,
+  "rating": 4.5,
+  "reviews_count": 8
+}
+```
+### Frontend ke ShopProduct se mapping
+
+| Frontend | Backend |
+|---|---|
+| `price` | `final_price` |
+| `originalPrice` | `price` (sirf jab `discount_percent > 0`) |
+| `discount` | `discount_percent` |
+| `rating` | `rating` |
+| `reviews` | `reviews_count` |
+
+
 ## Aane wali APIs (abhi nahi bani)
 
 - Orders (Cash on Delivery)

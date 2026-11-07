@@ -45,7 +45,9 @@ class ProductListView(ListAPIView):
                 | Q(category__name__icontains=search)
                 | Q(description__icontains=search)
             )
-
+        limit = self.request.query_params.get("limit")
+        if limit and limit.isdigit():
+            queryset = queryset[:int(limit)]
         return queryset
     
 
