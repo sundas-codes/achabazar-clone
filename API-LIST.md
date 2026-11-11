@@ -184,6 +184,40 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
 | `reviews` | `reviews_count` |
 
 
-## Aane wali APIs (abhi nahi bani)
+## Orders
 
-- Orders (Cash on Delivery)
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/orders/` | `POST` | Naya order (guest ya login wala) |
+| `/api/orders/` | `GET` | Login user ke apne orders (token zaroori) |
+
+### POST `/api/orders/`
+
+Header (optional): `Authorization: Token <key>`. Token ho to order us user ka banta hai, warna guest.
+
+```json
+{
+  "customer": {
+    "fullName": "Sania",
+    "phone": "03001234567",
+    "email": "test@gmail.com",
+    "address": "House 1, Street 2",
+    "city": "Lahore"
+  },
+  "payment": "cod",
+  "items": [
+    { "id": 2, "quantity": 2 },
+    { "id": 4, "quantity": 1 }
+  ]
+}
+```
+
+- `payment`: `cod` ya `card`
+- `items` me sirf product `id` aur `quantity`. Price aur total **server** khud database se nikalta hai.
+- Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "status": "pending" }`
+- Galat product id par `404`: `{ "message": "Product 99999 not found" }`
+- Galat data par `400`
+
+### GET `/api/orders/`
+
+Token ke baghair `401`: `{ "message": "Login required" }`. Token ho to us user ke orders, naye pehle, har order me `items` bhi.
