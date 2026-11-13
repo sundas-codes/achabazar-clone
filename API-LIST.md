@@ -2,63 +2,7 @@
 
 Base URL (apne computer par): `http://127.0.0.1:8000`
 
-Sab URLs `GET` hain (sirf data dekhne ke liye). Images ke poore links (`http://127.0.0.1:8000/media/...`) khud aate hain, seedha `<img src>` me laga sakte ho.
-
-## Categories
-
-| URL | Kya deta hai |
-|---|---|
-| `/api/categories/` | Sirf 10 main categories, har ek ke andar `subcategories` ki list |
-| `/api/categories/<id>/` | Ek category ka data (main ya sub) |
-
-Misaal jawab (`/api/categories/`):
-
-```json
-{
-  "id": 8,
-  "name": "Milk & Dairy",
-  "parent": null,
-  "image": "http://127.0.0.1:8000/media/categories/milk-dairy.jpg",
-  "is_featured": false,
-  "subcategories": [
-    { "id": 31, "name": "Butter & Ghee", "image": "..." }
-  ]
-}
-```
-
-## Products
-
-| URL | Kya deta hai |
-|---|---|
-| `/api/products/` | Saare products |
-| `/api/products/<id>/` | Ek product |
-| `/api/products/?category=<id>` | Kisi category ke products (main category ho to us ki saari subcategories ke bhi) |
-| `/api/products/?featured=true` | Sirf featured products (home page ke liye) |
-| `/api/products/?search=milk` | Naam, category ya description me lafz dhoondo |
-
-Filters aik saath bhi lag sakte hain, jaise `/api/products/?category=3&featured=true`.
-
-Misaal jawab (ek product):
-
-```json
-{
-  "id": 18,
-  "name": "Chocolate Cones (6 pack)",
-  "category": 32,
-  "description": "Chocolate ice cream cones",
-  "price": "420.00",
-  "discount_price": null,
-  "stock": 25,
-  "image": "http://127.0.0.1:8000/media/products/chocolate-cones.jpg",
-  "is_featured": false
-}
-```
-
-Note: `price` aur `discount_price` text me aate hain (`"420.00"`), `discount_price` khali ho to `null`.
-
-
-
-
+Zyada tar URLs `GET` hain (data dekhne ke liye). Auth aur Orders me `POST` bhi hai (data bhejne ke liye). Images ke poore links (`http://127.0.0.1:8000/media/...`) khud aate hain, seedha `<img src>` me laga sakte ho.
 
 ## Auth (register aur login)
 
@@ -69,7 +13,7 @@ Dono `POST` hain (data bhejna hota hai). Body JSON me bhejo.
 | `/api/auth/register/` | Naya account banana | `username`, `email`, `password` |
 | `/api/auth/login/` | Login karna | `username`, `password` |
 
-Username me **space nahi** chalta (sirf huroof, number aur `@ . + - _`). Password kam az kam 6 akshar.
+Username me **space nahi** chalta (sirf huroof, number aur `@ . + - _`). Password kam az kam 6 akshar. `email` **zaroori** hai: khali chhoda to `400` (`{ "email": ["This field may not be blank."] }`), aur wahi email pehle se registered ho to `This email is already registered`.
 
 Register ka jawab (`201 Created`):
 
@@ -83,7 +27,10 @@ Register ka jawab (`201 Created`):
 Login ka jawab (`200 OK`):
 
 ```json
-{ "token": "93c0c835483f098b1d6e0cb85227dbbc38c6aa..." }
+{
+  "token": "93c0c835483f098b1d6e0cb85227dbbc38c6aa...",
+  "user": { "id": 2, "username": "sundas_tariq", "email": "sundas@example.com" }
+}
 ```
 
 Galat password par login `400` deta hai:
@@ -94,7 +41,7 @@ Galat password par login `400` deta hai:
 
 ### Token kaise istemal karna hai
 
-Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko login chahiye (jaise cart/orders, jab banengi) un ki **har request ke header me** ye bhejo:
+Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko login chahiye (jaise orders) un ki **har request ke header me** ye bhejo:
 
 ```
 Authorization: Token 93c0c835483f098b1d6e0cb85227dbbc38c6aa...
@@ -127,7 +74,6 @@ Misaal jawab (`/api/categories/`):
 ```
 
 Note: `image` khali (`null`) ho sakti hai, us waqt placeholder dikhao. Kisi category ke products ke liye us ki `id` se `/api/products/?category=<id>` use karo.
-
 
 ## Products
 
@@ -173,6 +119,7 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
   "reviews_count": 8
 }
 ```
+
 ### Frontend ke ShopProduct se mapping
 
 | Frontend | Backend |
@@ -182,7 +129,6 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
 | `discount` | `discount_percent` |
 | `rating` | `rating` |
 | `reviews` | `reviews_count` |
-
 
 ## Orders
 
@@ -212,12 +158,30 @@ Header (optional): `Authorization: Token <key>`. Token ho to order us user ka ba
 }
 ```
 
-- `payment`: `cod` ya `card`
-- `items` me sirf product `id` aur `quantity`. Price aur total **server** khud database se nikalta hai.
+- `payment`: `cod` ya `card` (na likho to `cod`)
+- `customer.email` optional hai.
+- `items` me sirf product `id` aur `quantity`. Price aur total **server** khud database se nikalta hai (`discount_price` ho to wo, warna `price`).
 - Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "status": "pending" }`
 - Galat product id par `404`: `{ "message": "Product 99999 not found" }`
+- Kisi product ki price khali ho to `400`: `{ "message": "Product 5 has no price" }`
 - Galat data par `400`
 
 ### GET `/api/orders/`
 
 Token ke baghair `401`: `{ "message": "Login required" }`. Token ho to us user ke orders, naye pehle, har order me `items` bhi.
+
+Misaal jawab:
+
+```json
+[
+  {
+    "id": "AB-3",
+    "date": "2026-11-13T08:53:33Z",
+    "total": 540.0,
+    "status": "pending",
+    "items": [
+      { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 1 }
+    ]
+  }
+]
+```
