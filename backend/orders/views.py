@@ -57,10 +57,16 @@ class OrderCreateView(APIView):
 
         products = Product.objects.in_bulk([item["id"] for item in items])
         for item in items:
-            if item["id"] not in products:
+            product = products.get(item["id"])
+            if product is None:
                 return Response(
                     {"message": f"Product {item['id']} not found"},
                     status=status.HTTP_404_NOT_FOUND,
+                )
+            if (product.discount_price or product.price) is None:
+                return Response(
+                    {"message": f"Product {product.id} has no price"},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
         with transaction.atomic():
