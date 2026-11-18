@@ -98,6 +98,7 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
 | `discount_percent` | Kitne % sasta (discount na ho to `0`) |
 | `rating` | 0 se 5 tak, jaise `4.5` |
 | `reviews_count` | Kitne reviews hain |
+| `sold` | Ab tak kitni bik chuki hain (har order par badhta hai) |
 | `image` | Poora URL, jaise `http://127.0.0.1:8000/media/products/banana.jpg` |
 
 `price`, `final_price`, `rating` number me aate hain, text me nahi.
@@ -116,7 +117,8 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
   "image": "http://127.0.0.1:8000/media/products/brown-bread.jpg",
   "is_featured": false,
   "rating": 4.5,
-  "reviews_count": 8
+  "reviews_count": 8,
+  "sold": 12
 }
 ```
 
@@ -165,6 +167,8 @@ Header (optional): `Authorization: Token <key>`. Token ho to order us user ka ba
 - Galat product id par `404`: `{ "message": "Product 99999 not found" }`
 - Kisi product ki price khali ho to `400`: `{ "message": "Product 5 has no price" }`
 - Galat data par `400`
+- Stock se zyada mangne par `400`: `{ "message": "Not enough stock for Banana 1 Dozen" }`. Order bana hi nahi, stock nahi ghatta.
+- Order kamyab hone par us product ka `stock` kam aur `sold` zyada ho jata hai.
 
 ### GET `/api/orders/`
 
