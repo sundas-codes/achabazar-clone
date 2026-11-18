@@ -15,9 +15,33 @@ from .models import Order, OrderItem
 from .serializers import OrderCreateSerializer
 
 
+
+def order_to_dict(order):
+        return {
+        "id": f"AB-{order.id}",
+        "date": order.created_at,
+        "total": float(order.total),
+        "status": order.status,
+        "payment": order.payment_method,
+        "items": [
+            {
+                "productId": item.product_id,
+                "name": item.product_name,
+                "price": float(item.price),
+                "quantity": item.quantity,
+            }
+            for item in order.items.all()
+        ],
+    }
+
+
+def only_digits(text):
+        return "".join(ch for ch in text if ch.isdigit())
+
 class OrderCreateView(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [AllowAny]
+
 
     def get(self, request):
         if not request.user.is_authenticated:
@@ -26,28 +50,13 @@ class OrderCreateView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        orders = Order.objects.filter(user=request.user).order_by("-created_at")
-        result = []
-        for order in orders:
-            result.append(
-                {
-                    "id": f"AB-{order.id}",
-                    "date": order.created_at,
-                    "total": float(order.total),
-                    "status": order.status,
-                    "items": [
-                        {
-                            "productId": item.product_id,
-                            "name": item.product_name,
-                            "price": float(item.price),
-                            "quantity": item.quantity,
-                        }
-                        for item in order.items.all()
-                    ],
-                }
-            )
-        return Response(result)
-
+        orders = (
+            Order.objects.filter(user=request.user)
+            .prefetch_related("items")
+            .order_by("-created_at")
+        )
+        return Response([order_to_dict(order) for order in orders])
+    
     def post(self, request):
         serializer = OrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -103,3 +112,35 @@ class OrderCreateView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+class OrderTrackView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        # 1. URL se id aur phone nikalo
+        order_id = request.query_params.get("id", "").strip().upper()
+        phone = only_digits(request.query_params.get("phone", ""))
+
+        # 2. Dono sahi shakal me hain? warna 400
+        if not order_id.startswith("AB-") or not order_id[3:].isdigit() or not phone:
+            return Response(
+                {"message": "Order number and phone are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # 3. Database se order dhoondo
+        order = (
+            Order.objects.filter(id=int(order_id[3:]))
+            .prefetch_related("items")
+            .first()
+        )
+
+        # 4. Mila nahi ya phone mel nahi khaya? 404
+        if order is None or only_digits(order.phone) != phone:
+            return Response(
+                {"message": "Order not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(order_to_dict(order))
