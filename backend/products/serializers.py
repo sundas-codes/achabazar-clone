@@ -23,7 +23,8 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "category", "description",
             "price", "discount_price", "final_price", "discount_percent",
-            "stock", "image", "is_featured", "rating", "reviews_count",
+            "stock", "image", "is_featured", 
+            "rating", "reviews_count", "sold",
         ]
 
     def get_final_price(self, obj):

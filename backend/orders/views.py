@@ -1,7 +1,7 @@
 from django.shortcuts import render
-
 # Create your views here.
 from decimal import Decimal
+from django.db.models import F
 
 from django.db import transaction
 from rest_framework import status
@@ -65,16 +65,32 @@ class OrderCreateView(APIView):
         items = data["items"]
 
         products = Product.objects.in_bulk([item["id"] for item in items])
+
+
+        # har product ki kul mangi hui quantity yaad rakhne ke liye dabba
+        needed = {}
         for item in items:
             product = products.get(item["id"])
+
+            # 1. Product maujood nahi? to 404
             if product is None:
                 return Response(
                     {"message": f"Product {item['id']} not found"},
                     status=status.HTTP_404_NOT_FOUND,
                 )
+
+            # 2. Product ki price khali hai? to 400
             if (product.discount_price or product.price) is None:
                 return Response(
                     {"message": f"Product {product.id} has no price"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # 3. Stock kafi hai? (product do baar aaye to dono quantity jod kar dekho)
+            needed[product.id] = needed.get(product.id, 0) + item["quantity"]
+            if needed[product.id] > product.stock:
+                return Response(
+                    {"message": f"Not enough stock for {product.name}"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -99,6 +115,12 @@ class OrderCreateView(APIView):
                     price=unit_price,
                     quantity=item["quantity"],
                 )
+                                # stock ghatao aur sold badhao (database khud hisab karta hai)
+                Product.objects.filter(id=product.id).update(
+                    stock=F("stock") - item["quantity"],
+                    sold=F("sold") + item["quantity"],
+                )
+                
                 total += unit_price * item["quantity"]
             order.total = total
             order.save()
