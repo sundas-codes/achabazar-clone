@@ -185,3 +185,26 @@ Misaal jawab:
   }
 ]
 ```
+
+### GET `/api/orders/track/?id=AB-5&phone=03001234567`
+
+Bina login ke order track karo (guest bhi). Order number aur wohi phone jo checkout me diya tha, dono zaroori. Phone me space, `-`, `+` ho to koi masla nahi.
+
+Jawab (`200`): ek order (list nahi):
+
+```json
+{
+  "id": "AB-4",
+  "date": "2026-11-16T17:31:37Z",
+  "total": 360.0,
+  "status": "pending",
+  "payment": "cod",
+  "items": [
+    { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 2 }
+  ]
+}
+```
+
+- Galat number ya galat phone: `404` `{ "message": "Order not found" }`
+- Number ya phone na ho: `400` `{ "message": "Order number and phone are required" }`
+
