@@ -84,9 +84,31 @@ Note: `image` khali (`null`) ho sakti hai, us waqt placeholder dikhao. Kisi cate
 | `/api/products/?featured=true` | Sirf featured products |
 | `/api/products/?search=<text>` | Naam, category ya description me dhoondo |
 | `/api/products/?limit=<number>` | Sirf itne products do (jaise `?category=7&limit=10`) |
+| `/api/products/?discounted=true` | Sirf wo products jin par sale chal rahi hai (Offers, Flash Sale ke liye) |
+| `/api/products/?minPrice=100&maxPrice=500` | Price ki hadd (discount wali `final_price` ke hisab se). Dono me se koi ek bhi chalta hai |
+| `/api/products/?min_rating=5` | Kam az kam itni rating (5-Star Rated page ke liye `min_rating=5`) |
+| `/api/products/?sort=<naam>` | Tarteeb badlo (neeche dekho) |
 | `/api/products/<id>/` | Ek product ki detail |
 
 Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
+
+### Sort
+
+`?sort=` me ye naam chalte hain:
+
+| Naam | Tarteeb |
+|---|---|
+| `price-low` | Sasta pehle (`final_price` ke hisab se) |
+| `price-high` | Mehnga pehle |
+| `rating` | Zyada rating pehle (barabar ho to zyada reviews pehle) |
+| `best-selling` | Zyada bikne wale pehle (`sold`) |
+| `newest` | Naye products pehle |
+
+Galat naam diya to sort ignore hota hai (normal list aati hai). Sab filters aik saath bhi lag sakte hain, jaise:
+
+`/api/products/?discounted=true&sort=price-low&limit=10`
+
+`/api/products/?category=7&minPrice=100&maxPrice=500&sort=rating`
 
 ### Product ke fields
 
@@ -132,12 +154,23 @@ Filters ko saath bhi laga sakte ho: `/api/products/?category=7&limit=10`
 | `rating` | `rating` |
 | `reviews` | `reviews_count` |
 
+### Frontend pages ke URLs
+
+| Page | URL |
+|---|---|
+| Offers | `/api/products/?discounted=true` |
+| Flash Sale | `/api/products/?discounted=true&sort=price-high` |
+| 5-Star Rated | `/api/products/?min_rating=5&sort=rating` |
+| Best-Selling | `/api/products/?sort=best-selling` |
+| Shop (filters) | `/api/products/?category=7&minPrice=100&maxPrice=500&sort=price-low` |
+
 ## Orders
 
 | URL | Method | Kaam |
 |---|---|---|
 | `/api/orders/` | `POST` | Naya order (guest ya login wala) |
 | `/api/orders/` | `GET` | Login user ke apne orders (token zaroori) |
+| `/api/orders/track/` | `GET` | Order number aur phone se order track karo (login zaroori nahi) |
 
 ### POST `/api/orders/`
 
@@ -183,6 +216,7 @@ Misaal jawab:
     "date": "2026-11-13T08:53:33Z",
     "total": 540.0,
     "status": "pending",
+    "payment": "cod",
     "items": [
       { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 1 }
     ]
@@ -211,4 +245,3 @@ Jawab (`200`): ek order (list nahi):
 
 - Galat number ya galat phone: `404` `{ "message": "Order not found" }`
 - Number ya phone na ho: `400` `{ "message": "Order number and phone are required" }`
-
