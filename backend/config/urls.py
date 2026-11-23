@@ -24,6 +24,7 @@ urlpatterns = [
     path('api/', include('products.urls')),
     path('api/auth/', include('users.urls')),
     path('api/orders/', include('orders.urls')),
+    path("api/admin/orders/", include("orders.admin_urls")),
 ]
 
 if settings.DEBUG:
