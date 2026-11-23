@@ -1,12 +1,12 @@
 from django.shortcuts import render
 # Create your views here.
 from decimal import Decimal
-from django.db.models import F
+from django.db.models import F,Q
 
 from django.db import transaction
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -166,3 +166,74 @@ class OrderTrackView(APIView):
             )
 
         return Response(order_to_dict(order))
+
+def admin_order_to_dict(order):
+    # Admin ko customer ki poori detail chahiye (phone, address), is liye alag function
+    return {
+        "id": order.id,
+        "invoice": f"AB-{order.id}",
+        "date": order.created_at,
+        "customer": order.full_name,
+        "phone": order.phone,
+        "email": order.email,
+        "address": order.address,
+        "city": order.city,
+        "payment": order.payment_method,
+        "status": order.status,
+        "total": float(order.total),
+        "items": [
+            {
+                "productId": i.product_id,
+                "name": i.product_name,
+                "price": float(i.price),
+                "quantity": i.quantity,
+            }
+            for i in order.items.all()
+        ],
+    }
+
+
+class AdminOrderListView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAdminUser]   # sirf staff
+
+    def get(self, request):
+        # prefetch_related: har order ke items aik hi baar me le aao (tez)
+        orders = Order.objects.prefetch_related("items").order_by("-created_at")
+
+        status_filter = request.query_params.get("status")
+        if status_filter:
+            orders = orders.filter(status=status_filter)
+
+        payment = request.query_params.get("payment")
+        if payment:
+            orders = orders.filter(payment_method=payment)
+
+        search = request.query_params.get("search", "").strip()
+        if search:
+            # Naam se dhoondo, ya invoice number (AB-4 ya sirf 4) se
+            condition = Q(full_name__icontains=search)
+            digits = only_digits(search)
+            if digits:
+                condition |= Q(id=int(digits))
+            orders = orders.filter(condition)
+
+        return Response([admin_order_to_dict(o) for o in orders])
+
+
+class AdminOrderDetailView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def patch(self, request, order_id):
+        order = Order.objects.filter(id=order_id).first()
+        if order is None:
+            return Response({"message": "Order not found"}, status=404)
+
+        new_status = request.data.get("status")
+        if new_status not in ["pending", "processing", "delivered", "cancelled"]:
+            return Response({"message": "Invalid status"}, status=400)
+
+        order.status = new_status
+        order.save()
+        return Response(admin_order_to_dict(order))

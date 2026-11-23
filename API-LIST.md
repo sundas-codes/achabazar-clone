@@ -293,3 +293,72 @@ Jawab (`200`): ek order (list nahi):
 
 - Galat number ya galat phone: `404` `{ "message": "Order not found" }`
 - Number ya phone na ho: `400` `{ "message": "Order number and phone are required" }`
+
+## Admin Orders
+
+Ye APIs **sirf admin (staff) user** ke liye hain. Token zaroori hai (`Authorization: Token <key>`).
+
+| Haalat | Jawab |
+|---|---|
+| Token nahi | `401` |
+| Token hai magar user admin nahi | `403` |
+
+Login karne ke baad `GET /api/auth/me/` me `"is_staff": true` aaye to user admin hai. Admin page us ke baghair na dikhao.
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/orders/` | `GET` | Saare orders, naye pehle |
+| `/api/admin/orders/<id>/` | `PATCH` | Order ka status badlo |
+
+### GET `/api/admin/orders/`
+
+Filters (sab optional, saath bhi chalte hain):
+
+| Query | Kaam |
+|---|---|
+| `?status=pending` | `pending`, `processing`, `delivered` ya `cancelled` |
+| `?payment=cod` | `cod` ya `card` |
+| `?search=sania` | Customer ke naam se, ya invoice number se (`AB-4` ya `4`) |
+
+Jawab (`200`): orders ki list:
+
+```json
+[
+  {
+    "id": 5,
+    "invoice": "AB-5",
+    "date": "2026-11-18T08:22:43Z",
+    "customer": "Test",
+    "phone": "0300",
+    "email": "",
+    "address": "x",
+    "city": "Lahore",
+    "payment": "cod",
+    "status": "pending",
+    "total": 360.0,
+    "items": [
+      { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 2 }
+    ]
+  }
+]
+```
+
+### PATCH `/api/admin/orders/<id>/`
+
+Body: `{ "status": "processing" }`
+
+- Jawab (`200`): update hua order (upar wali shakal, aik order).
+- Galat status par `400`: `{ "message": "Invalid status" }`
+- Galat order id par `404`: `{ "message": "Order not found" }`
+
+### Frontend ke admin page se mapping
+
+| Frontend | Backend |
+|---|---|
+| `invoice` | `invoice` |
+| `time` | `date` |
+| `customer` | `customer` |
+| `method` (Cash / Card) | `payment` (`cod` / `card`) |
+| `amount` | `total` |
+| `status` (Pending...) | `status` (`pending`...), capital dost khud karegi |
+| `items` | `items` (`name`, `quantity`) |
