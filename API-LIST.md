@@ -64,7 +64,8 @@ Jawab (`200`):
   "name": "Sundas Tariq",
   "email": "sundas@example.com",
   "phone": "03001234567",
-  "image": "http://127.0.0.1:8000/media/profiles/me.jpg"
+  "image": "http://127.0.0.1:8000/media/profiles/me.jpg",
+  "is_staff": false
 }
 ```
 
