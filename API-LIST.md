@@ -46,6 +46,54 @@ Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko
 ```
 Authorization: Token 93c0c835483f098b1d6e0cb85227dbbc38c6aa...
 ```
+### Profile: `/api/auth/me/`
+
+Token zaroori hai (`Authorization: Token <key>`). Token ke baghair `401`: `{ "message": "Login required" }`.
+
+| Method | Kaam |
+|---|---|
+| `GET` | Apni profile dekho |
+| `PATCH` | Profile badlo (sirf wohi bhejo jo badalna ho) |
+
+Jawab (`200`):
+
+```json
+{
+  "id": 1,
+  "username": "sundas",
+  "name": "Sundas Tariq",
+  "email": "sundas@example.com",
+  "phone": "03001234567",
+  "image": "http://127.0.0.1:8000/media/profiles/me.jpg"
+}
+```
+
+`name` khali ho to `username` aata hai. `image` na ho to `null`.
+
+`PATCH` ke fields:
+
+| Field | Qaida |
+|---|---|
+| `name` | Koi bhi naam |
+| `email` | Sahi email, kisi aur ke paas na ho (warna `400`) |
+| `phone` | 10 se 15 akshar: number, `+`, `-`, space |
+| `image` | Sirf jpeg, png ya webp, 1MB se chhoti |
+| `remove_image` | `"true"` bhejo to image hat jati hai |
+
+Naam, email, phone ke liye JSON bhejo. **Image ke liye `FormData` (multipart)** bhejo, aur `Content-Type` header khud mat lagao, browser laga deta hai:
+
+```js
+const form = new FormData();
+form.append("name", "Sundas Tariq");
+form.append("image", file); // input se chuni hui file
+await fetch(`${API}/api/auth/me/`, {
+  method: "PATCH",
+  headers: { Authorization: `Token ${token}` },
+  body: form,
+});
+```
+
+Galti par `400`: `{ "message": "Sahi email likhein" }`
 
 ## Categories
 
