@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -20,12 +21,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-19*0^rx^bvt!bs311^5@bm1640(f-!92w%b-c09clwcbya*ao('
+# Server par SECRET_KEY naam ka alag raaz lagega, local par ye purani chalegi
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-19*0^rx^bvt!bs311^5@bm1640(f-!92w%b-c09clwcbya*ao(')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Local par True, server par DEBUG=False set hoga
+DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = []
+# Server par apna hosting wala naam yahan aayega (comma se alag alag)
+ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
 
 
 # Application definition
@@ -123,6 +127,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# Server par admin page ki CSS isi folder se aati hai
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email
@@ -141,6 +147,11 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
+
+# Dost ke deploy hue frontend ka link server par yahan aayega (comma se alag alag)
+_extra_origins = os.environ.get('CORS_EXTRA_ORIGINS', '')
+if _extra_origins:
+    CORS_ALLOWED_ORIGINS += _extra_origins.split(',')
 
 REST_FRAMEWORK = {
     'COERCE_DECIMAL_TO_STRING': False,
