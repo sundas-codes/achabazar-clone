@@ -655,3 +655,10 @@ Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
 ```
 
 `image` na ho to `null` (placeholder dikhao). `link` par click karne par us page par jao.
+
+
+## Order Rules (naye qaide)
+
+- Chhupa hua (unpublished) product order nahi ho sakta: `400 {"message": "<name> is not available"}`
+- Order **cancel** karne par stock wapas barh jata hai aur `sold` kam hota hai.
+- Cancelled order dobara active nahi ho sakta: `400 {"message": "Cancelled order dobara active nahi ho sakta"}`
