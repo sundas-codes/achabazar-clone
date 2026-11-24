@@ -529,3 +529,67 @@ Agar category ya us ki subcategories me **products** hain to `400` aata hai aur 
 ```
 
 Dost ka delete wala popup is `message` ko dikhaye.
+
+
+## Admin Coupons, Campaigns, Attributes, Product Sliders
+
+Sab **sirf admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`. Chaaron ka tareeqa aik jaisa hai:
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/<naam>/` | `GET` | Saari entries, naye pehle |
+| `/api/admin/<naam>/` | `POST` | Nayi entry |
+| `/api/admin/<naam>/<id>/` | `GET` | Aik entry |
+| `/api/admin/<naam>/<id>/` | `PATCH` | Badlo (sirf wohi bhejo jo badalna ho) |
+| `/api/admin/<naam>/<id>/` | `DELETE` | Hatao (`204`) |
+
+`<naam>` ye chaar me se: `coupons`, `campaigns`, `attributes`, `product-sliders`.
+
+### Fields (frontend ke naam se mapping)
+
+| Frontend | Backend |
+|---|---|
+| `published` (sab me) | `is_published` |
+| `startDate`, `endDate` | `start_date`, `end_date` (`"2026-11-01"`) |
+| `minAmount` | `min_amount` |
+
+### Coupon
+
+```json
+{ "id": 1, "name": "Welcome Offer", "code": "WELCOME10", "discount": 10,
+  "min_amount": 20.0, "start_date": "2026-11-01", "end_date": "2026-12-31", "is_published": true }
+```
+
+`code` hamesha bare huroof me save hota hai aur dobara nahi chalta. `discount` 1 se 100.
+
+### Campaign
+
+```json
+{ "id": 1, "name": "Eid Campaign", "discount": 20,
+  "start_date": "2027-03-01", "end_date": "2027-03-31", "is_published": true }
+```
+
+### Attribute
+
+```json
+{ "id": 1, "name": "Size", "type": "Dropdown", "values": "Small, Medium, Large", "is_published": true }
+```
+
+`type`: `Dropdown`, `Radio` ya `Checkbox`. `values` comma laga kar alag alag.
+
+### Product Slider
+
+```json
+{ "id": 1, "title": "Up to 30% Off", "subtitle": "Grab our latest offers", "link": "/offers",
+  "image": "http://127.0.0.1:8000/media/sliders/banner.jpg", "is_published": true }
+```
+
+Image ke liye `FormData` (multipart) bhejo (jaise Admin Products me), jpeg, png ya webp, 1MB se chhoti. Image na ho to `null`.
+
+### Galtiyan (`400`)
+
+| Galti | Jawab |
+|---|---|
+| End date start se pehle | `{ "end_date": ["End date start date se pehle nahi ho sakti"] }` |
+| Discount 1 se 100 se bahar | `{ "discount": ["Discount 1 se 100 percent ke beech hona chahiye"] }` |
+| Coupon code pehle se hai | `{ "code": ["coupon with this code already exists."] }` |
