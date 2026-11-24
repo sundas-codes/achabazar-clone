@@ -1,3 +1,5 @@
+
+from django.utils import timezone
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -85,4 +87,33 @@ class CouponApplyView(APIView):
             "percent": coupon.discount,
             "discount": float(discount),
             "total": float(subtotal - discount),
+        })
+
+
+class PublicCampaignView(APIView):
+    # Bina login ke: home page par aaj ki chalti hui campaign
+    authentication_classes = []
+
+    def get(self, request):
+        today = timezone.localdate()
+        campaign = (
+            Campaign.objects.filter(
+                is_published=True,
+                start_date__lte=today,
+                end_date__gte=today,
+            )
+            .order_by("end_date")
+            .first()
+        )
+        if campaign is None:
+            return Response({"campaign": None})
+
+        return Response({
+            "campaign": {
+                "id": campaign.id,
+                "name": campaign.name,
+                "discount": campaign.discount,
+                "start_date": campaign.start_date,
+                "end_date": campaign.end_date,
+            }
         })

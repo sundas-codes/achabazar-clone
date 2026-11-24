@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/admin/", include("extras.urls")),
     path("api/sliders/", include("extras.public_urls")),
     path("api/coupons/", include("extras.coupon_urls")),
+    path("api/campaigns/", include("extras.campaign_urls")),
 ]
 
 if settings.DEBUG:

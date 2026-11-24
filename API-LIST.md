@@ -708,3 +708,20 @@ Jawab (201) me ab `"total"` chhoot ke **baad** ka hai, saath `"discount"` aur `"
 - Server subtotal aur chhoot **khud** nikalta hai, frontend ka total nahi maanta.
 - Coupon ghalat ho to order **nahi** banta, `400 { "message": "Coupon galat hai" }`.
 - Order list, order track aur admin orders me bhi `discount` aur `coupon` aate hain.
+
+
+## Public Campaign (home page ke Eid Campaign ke liye)
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/campaigns/active/` | `GET` | Aaj ki chalti hui (published aur tareekh ke andar) campaign, bina login ke |
+
+Campaign chal rahi ho to:
+
+```json
+{ "campaign": { "id": 1, "name": "Eid Campaign", "discount": 20, "start_date": "2026-11-01", "end_date": "2026-12-31" } }
+```
+
+Koi campaign na chal rahi ho to `{ "campaign": null }`, us waqt Eid Campaign wala hissa chhupa do.
+
+Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur heading = `campaign.name`. Agar do campaign chal rahi hon to jo pehle khatam ho wo aati hai.
