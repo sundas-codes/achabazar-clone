@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/admin/products/", include("products.admin_urls")),
     path("api/admin/categories/", include("products.admin_category_urls")),
     path("api/admin/", include("extras.urls")),
+    path("api/sliders/", include("extras.public_urls")),
 ]
 
 if settings.DEBUG:
