@@ -455,3 +455,77 @@ Har field ke naam ke saath message aata hai:
 ```
 
 `is_published: false` wale products customers ko nahi dikhte (`/api/products/` me nahi aate, detail par `404`).
+
+
+## Admin Categories
+
+Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/categories/` | `GET` | Saari categories (main aur sub dono) |
+| `/api/admin/categories/` | `POST` | Nayi category |
+| `/api/admin/categories/<id>/` | `GET` | Aik category |
+| `/api/admin/categories/<id>/` | `PATCH` | Category badlo (sirf wohi bhejo jo badalna ho) |
+| `/api/admin/categories/<id>/` | `DELETE` | Category hatao (`204`) |
+
+### GET filters (sab optional)
+
+| Query | Kaam |
+|---|---|
+| `?search=milk` | Naam ya slug se dhoondo |
+| `?type=main` / `?type=sub` | Sirf main / sirf subcategories |
+| `?featured=true` | Sirf featured |
+
+Jawab (list, har category sada, subcategories andar nahi hoti):
+
+```json
+{
+  "id": 8,
+  "name": "Milk & Dairy",
+  "slug": "milk-dairy",
+  "parent": null,
+  "image": "http://127.0.0.1:8000/media/categories/milk-dairy.jpg",
+  "is_featured": true
+}
+```
+
+### Frontend se mapping
+
+| Frontend | Backend |
+|---|---|
+| `name` | `name` |
+| `slug` | `slug` |
+| `parentId` (`null` = main) | `parent` (id ya `null`) |
+| `featured` | `is_featured` |
+| `image` | `image` (poora URL, ya `null`) |
+
+Subcategories ki ginti aur "Sub of ..." ka naam frontend khud list se nikal le (`parent` ki id se).
+
+### POST aur PATCH
+
+```json
+{ "name": "Test Cat", "slug": "test-cat", "parent": null, "is_featured": false }
+```
+
+`name` aur `slug` zaroori hain. `parent` main category ki **id** ya `null`. Image ke liye `FormData` (multipart) bhejo, jaise Admin Products me. Image hatane ke liye `PATCH` me `image` khali (`""`) bhejo.
+
+### Qaide aur galtiyan (`400`)
+
+| Galti | Message |
+|---|---|
+| Slug pehle se kisi aur ka hai | `{ "slug": ["category with this slug already exists."] }` |
+| Parent khud sub-category hai | `{ "parent": ["Parent sirf main category ho sakti hai"] }` |
+| Category apni hi parent | `{ "parent": ["Category apni hi parent nahi ho sakti"] }` |
+| Jis ki subcategories hain use sub banana | `{ "parent": ["Is ki subcategories hain, ye main hi rahegi"] }` |
+| Image galat ya 1MB se bari | `{ "image": ["..."] }` |
+
+### DELETE
+
+Agar category ya us ki subcategories me **products** hain to `400` aata hai aur category nahi hatti:
+
+```json
+{ "message": "Is category me products hain, pehle unhein hatao ya doosri category me daalo" }
+```
+
+Dost ka delete wala popup is `message` ko dikhaye.

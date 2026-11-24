@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Product
+from .models import Product, Category
 
 
 class AdminProductSerializer(serializers.ModelSerializer):
@@ -33,4 +33,38 @@ class AdminProductSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"discount_price": "Sale price asli price se kam honi chahiye"}
             )
+        return data
+
+
+class AdminCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ["id", "name", "slug", "parent", "image", "is_featured"]
+
+    def validate_image(self, image):
+        if image:
+            if image.content_type not in ["image/jpeg", "image/png", "image/webp"]:
+                raise serializers.ValidationError("Sirf jpeg, png ya webp image")
+            if image.size > 1024 * 1024:
+                raise serializers.ValidationError("Image 1MB se chhoti honi chahiye")
+        return image
+
+    def validate(self, data):
+        parent = data.get("parent", getattr(self.instance, "parent", None))
+        if parent is not None:
+            # Parent sirf main category ho sakti hai (do level hi chalte hain)
+            if parent.parent_id is not None:
+                raise serializers.ValidationError(
+                    {"parent": "Parent sirf main category ho sakti hai"}
+                )
+            if self.instance:
+                if parent.id == self.instance.id:
+                    raise serializers.ValidationError(
+                        {"parent": "Category apni hi parent nahi ho sakti"}
+                    )
+                # Jis ki apni subcategories hain wo khud sub nahi ban sakti
+                if Category.objects.filter(parent=self.instance).exists():
+                    raise serializers.ValidationError(
+                        {"parent": "Is ki subcategories hain, ye main hi rahegi"}
+                    )
         return data
