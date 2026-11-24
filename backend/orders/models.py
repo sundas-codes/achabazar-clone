@@ -27,6 +27,8 @@ class Order(models.Model):
     address = models.TextField()
     city = models.CharField(max_length=50)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    coupon_code = models.CharField(max_length=30, blank=True, default="")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)  
     payment_method = models.CharField(max_length=10, choices=PAYMENT_CHOICES, default="cod")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)

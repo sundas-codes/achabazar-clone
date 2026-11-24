@@ -662,3 +662,49 @@ Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
 - Chhupa hua (unpublished) product order nahi ho sakta: `400 {"message": "<name> is not available"}`
 - Order **cancel** karne par stock wapas barh jata hai aur `sold` kam hota hai.
 - Cancelled order dobara active nahi ho sakta: `400 {"message": "Cancelled order dobara active nahi ho sakta"}`
+
+
+## Coupons (checkout par)
+
+### 1. Coupon check karna (Apply button)
+
+| URL | Method | Login |
+|---|---|---|
+| `/api/coupons/apply/` | `POST` | Nahi chahiye |
+
+Bhejo:
+
+```json
+{ "code": "welcome10", "subtotal": 1000 }
+```
+
+Theek ho to (200):
+
+```json
+{ "code": "WELCOME10", "percent": 10, "discount": 100.0, "total": 900.0 }
+```
+
+Ghalat ho to (400) `{ "message": "..." }`. Wajah ye ho sakti hai: coupon galat, expire ya abhi shuru nahi hua, ya kam az kam amount (`min_amount`) poori nahi hui. Ye `message` customer ko dikhao.
+
+### 2. Order me coupon lagana
+
+`POST /api/orders/` ki body me `"coupon": "WELCOME10"` bhi bhejo (optional):
+
+```json
+{
+  "customer": { "fullName": "Ali", "phone": "03001234567", "address": "x", "city": "Lahore" },
+  "payment": "cod",
+  "coupon": "WELCOME10",
+  "items": [{ "id": 2, "quantity": 2 }]
+}
+```
+
+Jawab (201) me ab `"total"` chhoot ke **baad** ka hai, saath `"discount"` aur `"coupon"` bhi:
+
+```json
+{ "id": "AB-9", "total": 324.0, "discount": 36.0, "coupon": "WELCOME10", "status": "pending" }
+```
+
+- Server subtotal aur chhoot **khud** nikalta hai, frontend ka total nahi maanta.
+- Coupon ghalat ho to order **nahi** banta, `400 { "message": "Coupon galat hai" }`.
+- Order list, order track aur admin orders me bhi `discount` aur `coupon` aate hain.
