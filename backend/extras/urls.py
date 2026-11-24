@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from orders.admin_dashboard import AdminDashboardView
 
 urlpatterns = [
     path("attributes/", views.AttributeListView.as_view()),
@@ -11,4 +12,5 @@ urlpatterns = [
     path("campaigns/<int:pk>/", views.CampaignDetailView.as_view()),
     path("product-sliders/", views.SliderListView.as_view()),
     path("product-sliders/<int:pk>/", views.SliderDetailView.as_view()),
+    path("dashboard/", AdminDashboardView.as_view()),
 ]
