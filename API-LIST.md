@@ -593,3 +593,49 @@ Image ke liye `FormData` (multipart) bhejo (jaise Admin Products me), jpeg, png 
 | End date start se pehle | `{ "end_date": ["End date start date se pehle nahi ho sakti"] }` |
 | Discount 1 se 100 se bahar | `{ "discount": ["Discount 1 se 100 percent ke beech hona chahiye"] }` |
 | Coupon code pehle se hai | `{ "code": ["coupon with this code already exists."] }` |
+
+
+## Admin Dashboard
+
+Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/dashboard/` | `GET` | Dashboard ke saare numbers aik hi jawab me |
+
+Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
+
+```json
+{
+  "summary": {
+    "todayOrders": 0.0,
+    "todayByMethod": { "cash": 0.0, "card": 0.0, "credit": 0 },
+    "yesterdayOrders": 0.0,
+    "yesterdayByMethod": { "cash": 0.0, "card": 0.0, "credit": 0 },
+    "thisMonth": 1980.0,
+    "lastMonth": 0.0,
+    "allTimeSales": 1980.0
+  },
+  "counts": { "total": 5, "pending": 4, "pendingAmount": 1620.0, "processing": 1, "delivered": 0 },
+  "weekly": {
+    "labels": ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24"],
+    "sales": [360.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    "orders": [1, 0, 0, 0, 0, 0, 0]
+  },
+  "bestSelling": [{ "name": "Banana 1 Dozen", "value": 2 }],
+  "recentOrders": [
+    { "invoice": "AB-5", "time": "2026-11-18T08:22:43Z", "customer": "Test",
+      "method": "Cash", "amount": 360.0, "status": "Processing" }
+  ]
+}
+```
+
+| Cheez | Matlab |
+|---|---|
+| `todayOrders`, `thisMonth`... | **Paisa** (Rs), orders ki ginti nahi. Dost ke demo me bhi yehi hai |
+| Sales ka hisaab | **Cancelled orders nahi** ginte |
+| `credit` | Hamare paas credit payment nahi, hamesha `0` |
+| `weekly` | Pichhle 7 din, purana pehle aur aaj aakhir me |
+| `bestSelling` | Zyada bikne wale 4 products (`sold` ke hisaab se), jo bik chuke hon sirf wohi |
+| `recentOrders` | Aakhri 10 orders. `time` ISO format me hai (`2026-11-18T08:22:43Z`), dost khud "Nov 18, 2026 8:22 AM" bana le |
+| `method`, `status` | Pehle se `Cash`/`Card` aur `Pending`/`Processing`/`Delivered`/`Cancelled` (bara pehla harf) |
