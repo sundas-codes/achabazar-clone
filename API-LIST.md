@@ -639,3 +639,19 @@ Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
 | `bestSelling` | Zyada bikne wale 4 products (`sold` ke hisaab se), jo bik chuke hon sirf wohi |
 | `recentOrders` | Aakhri 10 orders. `time` ISO format me hai (`2026-11-18T08:22:43Z`), dost khud "Nov 18, 2026 8:22 AM" bana le |
 | `method`, `status` | Pehle se `Cash`/`Card` aur `Pending`/`Processing`/`Delivered`/`Cancelled` (bara pehla harf) |
+
+
+## Public Sliders (home page ke liye)
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/sliders/` | `GET` | Sirf **published** sliders, bina login ke |
+
+```json
+[
+  { "id": 1, "title": "Up to 30% Off", "subtitle": "Grab our latest offers",
+    "link": "/offers", "image": "http://127.0.0.1:8000/media/sliders/banner.jpg", "is_published": true }
+]
+```
+
+`image` na ho to `null` (placeholder dikhao). `link` par click karne par us page par jao.

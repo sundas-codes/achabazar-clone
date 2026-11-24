@@ -1,5 +1,5 @@
 from rest_framework.authentication import TokenAuthentication
-from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAdminUser
 
@@ -53,4 +53,10 @@ class SliderListView(AdminBase, ListCreateAPIView):
 
 class SliderDetailView(AdminBase, RetrieveUpdateDestroyAPIView):
     queryset = Slider.objects.all()
+    serializer_class = SliderSerializer
+
+
+class PublicSliderListView(ListAPIView):
+    # Customer ke liye: sirf published sliders, bina login ke
+    queryset = Slider.objects.filter(is_published=True).order_by("id")
     serializer_class = SliderSerializer
