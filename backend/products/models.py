@@ -38,6 +38,7 @@ class Product(models.Model):
     stock = models.PositiveIntegerField(default=0)
     image = models.ImageField(upload_to="products/", blank=True, null=True)
     is_featured = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=True)
     rating = models.DecimalField(max_digits=2, decimal_places=1, default=0)
     reviews_count = models.PositiveIntegerField(default=0)
     sold = models.PositiveIntegerField(default=0)

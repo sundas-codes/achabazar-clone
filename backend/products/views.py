@@ -36,7 +36,7 @@ class ProductListView(ListAPIView):
     serializer_class = ProductSerializer
 
     def get_queryset(self):
-        queryset = Product.objects.all()
+        queryset = Product.objects.filter(is_published=True)
 
         # category: main category ho to us ki subcategories ke products bhi
         category_id = self.request.query_params.get("category")
@@ -104,5 +104,5 @@ class ProductListView(ListAPIView):
 
 
 class ProductDetailView(RetrieveAPIView):
-    queryset = Product.objects.all()
+    queryset = Product.objects.filter(is_published=True)
     serializer_class = ProductSerializer

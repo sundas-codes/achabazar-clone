@@ -46,6 +46,7 @@ Login ke baad token ko save rakho (jaise `localStorage` me), aur aage jin API ko
 ```
 Authorization: Token 93c0c835483f098b1d6e0cb85227dbbc38c6aa...
 ```
+
 ### Profile: `/api/auth/me/`
 
 Token zaroori hai (`Authorization: Token <key>`). Token ke baghair `401`: `{ "message": "Login required" }`.
@@ -363,3 +364,94 @@ Body: `{ "status": "processing" }`
 | `amount` | `total` |
 | `status` (Pending...) | `status` (`pending`...), capital dost khud karegi |
 | `items` | `items` (`name`, `quantity`) |
+
+## Admin Products
+
+Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/products/` | `GET` | Saare products (unpublished bhi), naye pehle |
+| `/api/admin/products/` | `POST` | Naya product |
+| `/api/admin/products/<id>/` | `GET` | Aik product |
+| `/api/admin/products/<id>/` | `PATCH` | Product badlo (sirf wohi bhejo jo badalna ho) |
+| `/api/admin/products/<id>/` | `DELETE` | Product hatao (`204`) |
+
+### GET filters (sab optional)
+
+| Query | Kaam |
+|---|---|
+| `?search=bread` | Naam se dhoondo |
+| `?category=8` | Category ki **id** se |
+| `?stock=in` / `?stock=out` | Stock hai / khatam |
+
+Jawab:
+
+```json
+{
+  "id": 60,
+  "name": "Test Product",
+  "category": 8,
+  "category_name": "Milk & Dairy",
+  "description": "",
+  "price": 100.0,
+  "discount_price": 80.0,
+  "stock": 10,
+  "image": "http://127.0.0.1:8000/media/products/test.jpg",
+  "is_featured": false,
+  "is_published": true,
+  "sold": 0
+}
+```
+
+### Frontend se mapping
+
+| Frontend | Backend |
+|---|---|
+| `name` | `name` |
+| `category` (naam) | `category` (**id**) aur `category_name` (naam, sirf dikhane ke liye) |
+| `price` | `price` |
+| `salePrice` | `discount_price` (sale na ho to `null`) |
+| `stock` | `stock` |
+| `published` | `is_published` |
+| `image` | `image` (poora URL, ya `null`) |
+
+Category dropdown ke liye `/api/categories/` se list lo (naam dikhao, **id** bhejo).
+
+### POST aur PATCH
+
+Image na ho to JSON bhejo:
+
+```json
+{ "name": "Brown Bread", "category": 39, "price": "200", "discount_price": "180", "stock": 25 }
+```
+
+`name`, `category`, `price` zaroori hain. `discount_price` khali chhodo to koi sale nahi. Published ka switch: `PATCH` me `{ "is_published": false }`.
+
+**Image ke saath `FormData` (multipart)** bhejo, aur `Content-Type` header khud mat lagao:
+
+```js
+const form = new FormData();
+form.append("name", "Brown Bread");
+form.append("category", "39");
+form.append("price", "200");
+form.append("stock", "25");
+form.append("image", file); // input se chuni hui file
+await fetch(`${API}/api/admin/products/`, {
+  method: "POST",
+  headers: { Authorization: `Token ${token}` },
+  body: form,
+});
+```
+
+Image sirf jpeg, png ya webp aur 1MB se chhoti. Image hatane ke liye `PATCH` me `image` khali (`""`) bhejo.
+
+### Galti par `400`
+
+Har field ke naam ke saath message aata hai:
+
+```json
+{ "discount_price": ["Sale price asli price se kam honi chahiye"] }
+```
+
+`is_published: false` wale products customers ko nahi dikhte (`/api/products/` me nahi aate, detail par `404`).
