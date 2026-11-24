@@ -1,27 +1,27 @@
-from django.shortcuts import render
-# Create your views here.
 from decimal import Decimal
-from django.db.models import F,Q, Value
-from django.db.models.functions import Greatest
 
 from django.db import transaction
+from django.db.models import F, Q, Value
+from django.db.models.functions import Greatest
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from extras.coupon_utils import check_coupon
 from products.models import Product
 from .models import Order, OrderItem
 from .serializers import OrderCreateSerializer
 
 
-
 def order_to_dict(order):
-        return {
+    return {
         "id": f"AB-{order.id}",
         "date": order.created_at,
         "total": float(order.total),
+        "discount": float(order.discount),
+        "coupon": order.coupon_code,
         "status": order.status,
         "payment": order.payment_method,
         "items": [
@@ -37,12 +37,12 @@ def order_to_dict(order):
 
 
 def only_digits(text):
-        return "".join(ch for ch in text if ch.isdigit())
+    return "".join(ch for ch in text if ch.isdigit())
+
 
 class OrderCreateView(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [AllowAny]
-
 
     def get(self, request):
         if not request.user.is_authenticated:
@@ -57,7 +57,7 @@ class OrderCreateView(APIView):
             .order_by("-created_at")
         )
         return Response([order_to_dict(order) for order in orders])
-    
+
     def post(self, request):
         serializer = OrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -66,7 +66,6 @@ class OrderCreateView(APIView):
         items = data["items"]
 
         products = Product.objects.in_bulk([item["id"] for item in items])
-
 
         # har product ki kul mangi hui quantity yaad rakhne ke liye dabba
         needed = {}
@@ -86,7 +85,7 @@ class OrderCreateView(APIView):
                     {"message": f"{product.name} is not available"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            
+
             # 2. Product ki price khali hai? to 400
             if (product.discount_price or product.price) is None:
                 return Response(
@@ -102,6 +101,25 @@ class OrderCreateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        # Subtotal server khud nikalta hai (customer ke bheje total par bharosa nahi)
+        subtotal = sum(
+            (
+                (products[i["id"]].discount_price or products[i["id"]].price) * i["quantity"]
+                for i in items
+            ),
+            Decimal("0"),
+        )
+
+        # Coupon: agar customer ne diya hai to server dobara check karta hai
+        discount = Decimal("0")
+        coupon_code = ""
+        code = request.data.get("coupon")
+        if code:
+            coupon, discount, error = check_coupon(code, subtotal)
+            if error:
+                return Response({"message": error}, status=status.HTTP_400_BAD_REQUEST)
+            coupon_code = coupon.code
+
         with transaction.atomic():
             order = Order.objects.create(
                 user=request.user if request.user.is_authenticated else None,
@@ -111,6 +129,8 @@ class OrderCreateView(APIView):
                 address=customer["address"],
                 city=customer["city"],
                 payment_method=data["payment"],
+                coupon_code=coupon_code,
+                discount=discount,
             )
             total = Decimal("0")
             for item in items:
@@ -123,14 +143,14 @@ class OrderCreateView(APIView):
                     price=unit_price,
                     quantity=item["quantity"],
                 )
-                                # stock ghatao aur sold badhao (database khud hisab karta hai)
+                # stock ghatao aur sold badhao (database khud hisab karta hai)
                 Product.objects.filter(id=product.id).update(
                     stock=F("stock") - item["quantity"],
                     sold=F("sold") + item["quantity"],
                 )
-                
+
                 total += unit_price * item["quantity"]
-            order.total = total
+            order.total = total - discount
             order.save()
 
         return Response(
@@ -138,10 +158,13 @@ class OrderCreateView(APIView):
                 "id": f"AB-{order.id}",
                 "date": order.created_at,
                 "total": float(order.total),
+                "discount": float(order.discount),
+                "coupon": order.coupon_code,
                 "status": order.status,
             },
             status=status.HTTP_201_CREATED,
         )
+
 
 class OrderTrackView(APIView):
     authentication_classes = []
@@ -175,6 +198,7 @@ class OrderTrackView(APIView):
 
         return Response(order_to_dict(order))
 
+
 def admin_order_to_dict(order):
     # Admin ko customer ki poori detail chahiye (phone, address), is liye alag function
     return {
@@ -189,6 +213,8 @@ def admin_order_to_dict(order):
         "payment": order.payment_method,
         "status": order.status,
         "total": float(order.total),
+        "discount": float(order.discount),
+        "coupon": order.coupon_code,
         "items": [
             {
                 "productId": i.product_id,
@@ -203,7 +229,7 @@ def admin_order_to_dict(order):
 
 class AdminOrderListView(APIView):
     authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAdminUser]   # sirf staff
+    permission_classes = [IsAdminUser]  # sirf staff
 
     def get(self, request):
         # prefetch_related: har order ke items aik hi baar me le aao (tez)
@@ -252,7 +278,7 @@ class AdminOrderDetailView(APIView):
             # Pehli baar cancel ho raha hai: stock wapas karo aur sold kam karo
             if new_status == "cancelled" and order.status != "cancelled":
                 for item in order.items.all():
-                    if item.product_id:   # product delete ho chuka ho to chhor do
+                    if item.product_id:  # product delete ho chuka ho to chhor do
                         Product.objects.filter(id=item.product_id).update(
                             stock=F("stock") + item.quantity,
                             # Greatest(.., 0): sold kabhi 0 se neeche nahi jata

@@ -2,6 +2,10 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAdminUser
+from decimal import Decimal, InvalidOperation
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from .coupon_utils import check_coupon
 
 from .models import Attribute, Campaign, Coupon, Slider
 from .serializers import (
@@ -60,3 +64,25 @@ class PublicSliderListView(ListAPIView):
     # Customer ke liye: sirf published sliders, bina login ke
     queryset = Slider.objects.filter(is_published=True).order_by("id")
     serializer_class = SliderSerializer
+
+
+class CouponApplyView(APIView):
+    # Bina login ke chalta hai: cart page par customer code lagata hai
+    authentication_classes = []
+
+    def post(self, request):
+        try:
+            subtotal = Decimal(str(request.data.get("subtotal", 0)))
+        except InvalidOperation:
+            return Response({"message": "subtotal galat hai"}, status=400)
+
+        coupon, discount, error = check_coupon(request.data.get("code"), subtotal)
+        if error:
+            return Response({"message": error}, status=400)
+
+        return Response({
+            "code": coupon.code,
+            "percent": coupon.discount,
+            "discount": float(discount),
+            "total": float(subtotal - discount),
+        })
