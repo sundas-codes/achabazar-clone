@@ -1,7 +1,8 @@
 from django.shortcuts import render
 # Create your views here.
 from decimal import Decimal
-from django.db.models import F,Q
+from django.db.models import F,Q, Value
+from django.db.models.functions import Greatest
 
 from django.db import transaction
 from rest_framework import status
@@ -79,6 +80,13 @@ class OrderCreateView(APIView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
+            # 1b. Product chhupa hua (unpublished) hai? to customer order nahi kar sakta
+            if not product.is_published:
+                return Response(
+                    {"message": f"{product.name} is not available"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            
             # 2. Product ki price khali hai? to 400
             if (product.discount_price or product.price) is None:
                 return Response(
@@ -234,6 +242,23 @@ class AdminOrderDetailView(APIView):
         if new_status not in ["pending", "processing", "delivered", "cancelled"]:
             return Response({"message": "Invalid status"}, status=400)
 
-        order.status = new_status
-        order.save()
+        # Cancel hone par stock wapas chala jata hai, is liye dobara active nahi ho sakta
+        if order.status == "cancelled" and new_status != "cancelled":
+            return Response(
+                {"message": "Cancelled order dobara active nahi ho sakta"}, status=400
+            )
+
+        with transaction.atomic():
+            # Pehli baar cancel ho raha hai: stock wapas karo aur sold kam karo
+            if new_status == "cancelled" and order.status != "cancelled":
+                for item in order.items.all():
+                    if item.product_id:   # product delete ho chuka ho to chhor do
+                        Product.objects.filter(id=item.product_id).update(
+                            stock=F("stock") + item.quantity,
+                            # Greatest(.., 0): sold kabhi 0 se neeche nahi jata
+                            sold=Greatest(F("sold") - item.quantity, Value(0)),
+                        )
+            order.status = new_status
+            order.save()
+
         return Response(admin_order_to_dict(order))
