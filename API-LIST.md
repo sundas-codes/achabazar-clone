@@ -725,3 +725,64 @@ Campaign chal rahi ho to:
 Koi campaign na chal rahi ho to `{ "campaign": null }`, us waqt Eid Campaign wala hissa chhupa do.
 
 Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur heading = `campaign.name`. Agar do campaign chal rahi hon to jo pehle khatam ho wo aati hai.
+
+
+## Forgot Password aur Reset Password
+
+Dono `POST` hain, login ya token zaroori nahi. Body JSON me bhejo.
+
+| URL | Kaam | Body me kya bhejna hai |
+|---|---|---|
+| `/api/auth/forgot-password/` | Email par reset ka link bhejna | `email` |
+| `/api/auth/reset-password/` | Naya password set karna | `uid`, `token`, `password` |
+
+### 1. Forgot password
+
+Bhejo:
+
+```json
+{ "email": "sundas@example.com" }
+```
+
+Jawab hamesha `200` aata hai, email registered ho ya na ho (taake koi ye pata na laga sake ke kis ki email registered hai):
+
+```json
+{ "message": "Agar ye email registered hai to reset ka link bhej diya gaya hai" }
+```
+
+Email khali ho to `400`: `{ "message": "Email likho" }`. Ye `message` customer ko dikhao.
+
+Email me ye link jata hai:
+
+```
+http://localhost:3000/reset-password?uid=MQ&token=diq6kv-6d73e204dcdfbf607c2f8c1791896b50
+```
+
+Link ka pehla hissa server ke `FRONTEND_URL` se banta hai. Apne computer par ye email asal me nahi jati, runserver wale terminal me print hoti hai.
+
+### 2. Reset password
+
+Frontend ka `/reset-password` page URL se `uid` aur `token` le, user se naya password le, aur bheje:
+
+```json
+{ "uid": "MQ", "token": "diq6kv-6d73e204dcdfbf607c2f8c1791896b50", "password": "newpass123" }
+```
+
+Kamyab (`200`):
+
+```json
+{ "message": "Password badal gaya, ab login karo" }
+```
+
+Galtiyan (`400`):
+
+| Galti | Jawab |
+|---|---|
+| Password 6 akshar se chhota | `{ "message": "Password kam az kam 6 characters ka ho" }` |
+| `uid` ya `token` galat, ya link purana ho chuka | `{ "message": "Link galat ya purana ho chuka hai" }` |
+
+Note:
+- Link sirf aik baar chalta hai (password badalte hi purana ho jata hai), aur kuch din baad bhi khatam ho jata hai.
+- Password badalne par purane login token delete ho jate hain. Frontend kamyabi par `localStorage` ka token saaf kare aur user ko login page par bheje.
+
+Frontend ke 2 pages: `/forgot-password` (email lo aur `forgot-password/` ko bhejo) aur `/reset-password` (upar wala). Login page par "Forgot password?" ka link bhi.
