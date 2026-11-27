@@ -156,3 +156,12 @@ if _extra_origins:
 REST_FRAMEWORK = {
     'COERCE_DECIMAL_TO_STRING': False,
 }
+
+
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL', 'AchaBazar <noreply@achabazar.local>'
+)
+
+# Reset ka link kis frontend par khulna chahiye
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')

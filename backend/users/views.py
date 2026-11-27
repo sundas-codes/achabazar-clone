@@ -1,8 +1,13 @@
 import re
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
 from django.core.validators import validate_email
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.authtoken.models import Token
@@ -69,6 +74,7 @@ def user_to_dict(user, request):
         "email": user.email,
         "phone": profile.phone,
         "image": image,
+        "is_staff": user.is_staff,
     }
 
 
@@ -125,3 +131,65 @@ class MeView(APIView):
         user.save()
         profile.save()
         return Response(user_to_dict(user, request))
+
+
+class ForgotPasswordView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip()
+        if not email:
+            return Response({"message": "Email likho"}, status=400)
+
+        User = get_user_model()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            link = f"{settings.FRONTEND_URL}/reset-password?uid={uid}&token={token}"
+            send_mail(
+                subject="AchaBazar: password reset",
+                message=(
+                    "Password badalne ke liye ye link kholo:\n\n"
+                    f"{link}\n\n"
+                    "Agar aap ne ye nahi manga to is email ko nazar andaz kar do."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+            )
+
+        # Hamesha wohi jawab: koi ye pata nahi laga sakta ke email registered hai ya nahi
+        return Response(
+            {"message": "Agar ye email registered hai to reset ka link bhej diya gaya hai"}
+        )
+
+
+class ResetPasswordView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uid = request.data.get("uid") or ""
+        token = request.data.get("token") or ""
+        password = request.data.get("password") or ""
+
+        if len(password) < 6:
+            return Response(
+                {"message": "Password kam az kam 6 characters ka ho"}, status=400
+            )
+
+        User = get_user_model()
+        try:
+            user = User.objects.get(pk=urlsafe_base64_decode(uid).decode())
+        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+            user = None
+
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response({"message": "Link galat ya purana ho chuka hai"}, status=400)
+
+        user.set_password(password)
+        user.save()
+        # Purane login khatam: jis ke paas purana token tha wo ab andar nahi aa sakta
+        Token.objects.filter(user=user).delete()
+        return Response({"message": "Password badal gaya, ab login karo"})
