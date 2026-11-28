@@ -3,11 +3,11 @@ from datetime import timedelta
 from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.authentication import TokenAuthentication
-from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from products.models import Product
+from users.permissions import IsAdminOrEmployee, get_role
 
 from .models import Order
 
@@ -28,9 +28,24 @@ def by_method(orders):
 
 class AdminDashboardView(APIView):
     authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAdminOrEmployee]
 
     def get(self, request):
+        # Employee ko paise ki sales nahi dikhti, sirf orders aur stock ki ginti
+        if get_role(request.user) == "employee":
+            return Response({
+                "counts": {
+                    "total": Order.objects.count(),
+                    "pending": Order.objects.filter(status="pending").count(),
+                    "processing": Order.objects.filter(status="processing").count(),
+                    "delivered": Order.objects.filter(status="delivered").count(),
+                },
+                "stock": {
+                    "outOfStock": Product.objects.filter(stock=0).count(),
+                    "lowStock": Product.objects.filter(stock__gt=0, stock__lt=10).count(),
+                },
+            })
+
         today = timezone.localdate()
         yesterday = today - timedelta(days=1)
         last_month_day = today.replace(day=1) - timedelta(days=1)  # pichhle mahine ka koi din

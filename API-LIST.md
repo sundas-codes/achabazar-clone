@@ -66,11 +66,14 @@ Jawab (`200`):
   "email": "sundas@example.com",
   "phone": "03001234567",
   "image": "http://127.0.0.1:8000/media/profiles/me.jpg",
-  "is_staff": false
+  "is_staff": false,
+  "role": "customer"
 }
 ```
 
 `name` khali ho to `username` aata hai. `image` na ho to `null`.
+
+`role`: `admin` (jis ka `is_staff` on ho), `employee` ya `customer`. Is ke baare me neeche **Roles** section dekho.
 
 `PATCH` ke fields:
 
@@ -96,6 +99,108 @@ await fetch(`${API}/api/auth/me/`, {
 ```
 
 Galti par `400`: `{ "message": "Sahi email likhein" }`
+
+## Forgot Password aur Reset Password
+
+Dono `POST` hain, login ya token zaroori nahi. Body JSON me bhejo.
+
+| URL | Kaam | Body me kya bhejna hai |
+|---|---|---|
+| `/api/auth/forgot-password/` | Email par reset ka link bhejna | `email` |
+| `/api/auth/reset-password/` | Naya password set karna | `uid`, `token`, `password` |
+
+### 1. Forgot password
+
+Bhejo:
+
+```json
+{ "email": "sundas@example.com" }
+```
+
+Jawab hamesha `200` aata hai, email registered ho ya na ho (taake koi ye pata na laga sake ke kis ki email registered hai):
+
+```json
+{ "message": "Agar ye email registered hai to reset ka link bhej diya gaya hai" }
+```
+
+Email khali ho to `400`: `{ "message": "Email likho" }`. Ye `message` customer ko dikhao.
+
+Email me ye link jata hai:
+
+```
+http://localhost:3000/reset-password?uid=MQ&token=diq6kv-6d73e204dcdfbf607c2f8c1791896b50
+```
+
+Link ka pehla hissa server ke `FRONTEND_URL` se banta hai. Apne computer par ye email asal me nahi jati, runserver wale terminal me print hoti hai.
+
+### 2. Reset password
+
+Frontend ka `/reset-password` page URL se `uid` aur `token` le, user se naya password le, aur bheje:
+
+```json
+{ "uid": "MQ", "token": "diq6kv-6d73e204dcdfbf607c2f8c1791896b50", "password": "newpass123" }
+```
+
+Kamyab (`200`):
+
+```json
+{ "message": "Password badal gaya, ab login karo" }
+```
+
+Galtiyan (`400`):
+
+| Galti | Jawab |
+|---|---|
+| Password 6 akshar se chhota | `{ "message": "Password kam az kam 6 characters ka ho" }` |
+| `uid` ya `token` galat, ya link purana ho chuka | `{ "message": "Link galat ya purana ho chuka hai" }` |
+
+Note:
+- Link sirf aik baar chalta hai (password badalte hi purana ho jata hai), aur kuch din baad bhi khatam ho jata hai.
+- Password badalne par purane login token delete ho jate hain. Frontend kamyabi par `localStorage` ka token saaf kare aur user ko login page par bheje.
+
+Frontend ke 2 pages: `/forgot-password` (email lo aur `forgot-password/` ko bhejo) aur `/reset-password` (upar wala). Login page par "Forgot password?" ka link bhi.
+
+## Roles (admin, employee, customer)
+
+`/api/auth/me/` ke jawab me `role` aata hai. Frontend isi se tay kare ke kaun sa panel dikhana hai.
+
+| Role | Kaun hai | Kya kar sakta hai |
+|---|---|---|
+| `customer` | Website par register karne wala har user | Dukaan, cart, apni profile aur apne orders |
+| `employee` | Jisay admin Django admin se employee banaye | Dashboard (sirf ginti), Orders, Products (neeche dekho) |
+| `admin` | Jis ka `is_staff` on ho | Sab kuch |
+
+Employee register se nahi banta. Django admin (`/admin/`) me user ke **Profile** me **Role = Employee** chunte hain (Staff status tick nahi karte).
+
+### Employee ko kya milta hai
+
+| API | Employee |
+|---|---|
+| `GET /api/admin/dashboard/` | Sirf ginti (neeche dekho), paise ki sales nahi |
+| `GET /api/admin/orders/` | Haan |
+| `PATCH /api/admin/orders/<id>/` | Haan (status badalna) |
+| `GET /api/admin/products/` | Haan |
+| `POST /api/admin/products/` | Haan (naya product) |
+| `PATCH /api/admin/products/<id>/` | Sirf `stock` badal sakta hai |
+| `DELETE /api/admin/products/<id>/` | Nahi (`403`) |
+| `GET /api/admin/categories/` | Haan (product form ke dropdown ke liye) |
+| Categories `POST`, `PATCH`, `DELETE` | Nahi (`403`) |
+| Coupons, Campaigns, Attributes, Product Sliders | Nahi (`403`) |
+
+Employee product me `stock` ke ilawa koi aur field badle to `403`: `{ "message": "Employee sirf stock badal sakta hai" }`
+
+### Dashboard: admin aur employee ka jawab alag
+
+Admin ko poora jawab milta hai (neeche Admin Dashboard me likha hai). **Employee** ko sirf ye milta hai (`summary`, `weekly`, `bestSelling`, `recentOrders` nahi hote):
+
+```json
+{
+  "counts": { "total": 5, "pending": 4, "processing": 1, "delivered": 0 },
+  "stock": { "outOfStock": 0, "lowStock": 3 }
+}
+```
+
+`lowStock` = jin products ka stock 1 se 9 ke beech ho. Frontend `role === "employee"` par ye shakal samjhe.
 
 ## Categories
 
@@ -298,14 +403,14 @@ Jawab (`200`): ek order (list nahi):
 
 ## Admin Orders
 
-Ye APIs **sirf admin (staff) user** ke liye hain. Token zaroori hai (`Authorization: Token <key>`).
+Ye APIs **admin aur employee** dono ke liye hain. Token zaroori hai (`Authorization: Token <key>`).
 
 | Haalat | Jawab |
 |---|---|
 | Token nahi | `401` |
-| Token hai magar user admin nahi | `403` |
+| Token hai magar user customer hai | `403` |
 
-Login karne ke baad `GET /api/auth/me/` me `"is_staff": true` aaye to user admin hai. Admin page us ke baghair na dikhao.
+Login karne ke baad `GET /api/auth/me/` me `role` dekho: `admin` ya `employee` ho to admin panel dikhao, `customer` ho to na dikhao.
 
 | URL | Method | Kaam |
 |---|---|---|
@@ -338,6 +443,8 @@ Jawab (`200`): orders ki list:
     "payment": "cod",
     "status": "pending",
     "total": 360.0,
+    "discount": 0.0,
+    "coupon": "",
     "items": [
       { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 2 }
     ]
@@ -367,15 +474,15 @@ Body: `{ "status": "processing" }`
 
 ## Admin Products
 
-Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+**Admin** poori tarah, **employee** thori ijazat ke saath (upar Roles section dekho: dekh sakta hai, naya bana sakta hai, sirf `stock` badal sakta hai, delete nahi). Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, customer ko `403`.
 
-| URL | Method | Kaam |
-|---|---|---|
-| `/api/admin/products/` | `GET` | Saare products (unpublished bhi), naye pehle |
-| `/api/admin/products/` | `POST` | Naya product |
-| `/api/admin/products/<id>/` | `GET` | Aik product |
-| `/api/admin/products/<id>/` | `PATCH` | Product badlo (sirf wohi bhejo jo badalna ho) |
-| `/api/admin/products/<id>/` | `DELETE` | Product hatao (`204`) |
+| URL | Method | Kaam | Employee |
+|---|---|---|---|
+| `/api/admin/products/` | `GET` | Saare products (unpublished bhi), naye pehle | Haan |
+| `/api/admin/products/` | `POST` | Naya product | Haan |
+| `/api/admin/products/<id>/` | `GET` | Aik product | Haan |
+| `/api/admin/products/<id>/` | `PATCH` | Product badlo (sirf wohi bhejo jo badalna ho) | Sirf `stock` |
+| `/api/admin/products/<id>/` | `DELETE` | Product hatao (`204`) | Nahi (`403`) |
 
 ### GET filters (sab optional)
 
@@ -456,10 +563,19 @@ Har field ke naam ke saath message aata hai:
 
 `is_published: false` wale products customers ko nahi dikhte (`/api/products/` me nahi aate, detail par `404`).
 
+### Employee ke liye `403`
+
+Employee `stock` ke ilawa koi aur field `PATCH` kare to:
+
+```json
+{ "message": "Employee sirf stock badal sakta hai" }
+```
+
+Employee `DELETE` kare to bhi `403`.
 
 ## Admin Categories
 
-Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+**Admin** poori tarah, **employee** sirf dekh sakta hai (`GET`), taake product form ka dropdown bhar sake. `POST`, `PATCH`, `DELETE` employee ke liye `403`. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, customer ko `403`.
 
 | URL | Method | Kaam |
 |---|---|---|
@@ -530,10 +646,9 @@ Agar category ya us ki subcategories me **products** hain to `400` aata hai aur 
 
 Dost ka delete wala popup is `message` ko dikhaye.
 
-
 ## Admin Coupons, Campaigns, Attributes, Product Sliders
 
-Sab **sirf admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`. Chaaron ka tareeqa aik jaisa hai:
+Sab **sirf admin (staff) user** ke liye (employee ko `403`). Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`. Chaaron ka tareeqa aik jaisa hai:
 
 | URL | Method | Kaam |
 |---|---|---|
@@ -594,16 +709,15 @@ Image ke liye `FormData` (multipart) bhejo (jaise Admin Products me), jpeg, png 
 | Discount 1 se 100 se bahar | `{ "discount": ["Discount 1 se 100 percent ke beech hona chahiye"] }` |
 | Coupon code pehle se hai | `{ "code": ["coupon with this code already exists."] }` |
 
-
 ## Admin Dashboard
 
-Sirf **admin (staff) user** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, admin na ho to `403`.
+**Admin aur employee** ke liye. Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`, customer ko `403`. Admin ko poora jawab milta hai, employee ko sirf ginti (upar Roles section me employee ka jawab likha hai).
 
 | URL | Method | Kaam |
 |---|---|---|
 | `/api/admin/dashboard/` | `GET` | Dashboard ke saare numbers aik hi jawab me |
 
-Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
+Admin ka jawab dost ke `DashboardData` jaisi shakal ka hai, seedha laga sakte ho:
 
 ```json
 {
@@ -640,7 +754,6 @@ Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
 | `recentOrders` | Aakhri 10 orders. `time` ISO format me hai (`2026-11-18T08:22:43Z`), dost khud "Nov 18, 2026 8:22 AM" bana le |
 | `method`, `status` | Pehle se `Cash`/`Card` aur `Pending`/`Processing`/`Delivered`/`Cancelled` (bara pehla harf) |
 
-
 ## Public Sliders (home page ke liye)
 
 | URL | Method | Kaam |
@@ -656,13 +769,11 @@ Jawab ki shakal dost ke `DashboardData` jaisi hai, seedha laga sakte ho:
 
 `image` na ho to `null` (placeholder dikhao). `link` par click karne par us page par jao.
 
-
 ## Order Rules (naye qaide)
 
 - Chhupa hua (unpublished) product order nahi ho sakta: `400 {"message": "<name> is not available"}`
 - Order **cancel** karne par stock wapas barh jata hai aur `sold` kam hota hai.
 - Cancelled order dobara active nahi ho sakta: `400 {"message": "Cancelled order dobara active nahi ho sakta"}`
-
 
 ## Coupons (checkout par)
 
@@ -709,7 +820,6 @@ Jawab (201) me ab `"total"` chhoot ke **baad** ka hai, saath `"discount"` aur `"
 - Coupon ghalat ho to order **nahi** banta, `400 { "message": "Coupon galat hai" }`.
 - Order list, order track aur admin orders me bhi `discount` aur `coupon` aate hain.
 
-
 ## Public Campaign (home page ke Eid Campaign ke liye)
 
 | URL | Method | Kaam |
@@ -725,64 +835,3 @@ Campaign chal rahi ho to:
 Koi campaign na chal rahi ho to `{ "campaign": null }`, us waqt Eid Campaign wala hissa chhupa do.
 
 Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur heading = `campaign.name`. Agar do campaign chal rahi hon to jo pehle khatam ho wo aati hai.
-
-
-## Forgot Password aur Reset Password
-
-Dono `POST` hain, login ya token zaroori nahi. Body JSON me bhejo.
-
-| URL | Kaam | Body me kya bhejna hai |
-|---|---|---|
-| `/api/auth/forgot-password/` | Email par reset ka link bhejna | `email` |
-| `/api/auth/reset-password/` | Naya password set karna | `uid`, `token`, `password` |
-
-### 1. Forgot password
-
-Bhejo:
-
-```json
-{ "email": "sundas@example.com" }
-```
-
-Jawab hamesha `200` aata hai, email registered ho ya na ho (taake koi ye pata na laga sake ke kis ki email registered hai):
-
-```json
-{ "message": "Agar ye email registered hai to reset ka link bhej diya gaya hai" }
-```
-
-Email khali ho to `400`: `{ "message": "Email likho" }`. Ye `message` customer ko dikhao.
-
-Email me ye link jata hai:
-
-```
-http://localhost:3000/reset-password?uid=MQ&token=diq6kv-6d73e204dcdfbf607c2f8c1791896b50
-```
-
-Link ka pehla hissa server ke `FRONTEND_URL` se banta hai. Apne computer par ye email asal me nahi jati, runserver wale terminal me print hoti hai.
-
-### 2. Reset password
-
-Frontend ka `/reset-password` page URL se `uid` aur `token` le, user se naya password le, aur bheje:
-
-```json
-{ "uid": "MQ", "token": "diq6kv-6d73e204dcdfbf607c2f8c1791896b50", "password": "newpass123" }
-```
-
-Kamyab (`200`):
-
-```json
-{ "message": "Password badal gaya, ab login karo" }
-```
-
-Galtiyan (`400`):
-
-| Galti | Jawab |
-|---|---|
-| Password 6 akshar se chhota | `{ "message": "Password kam az kam 6 characters ka ho" }` |
-| `uid` ya `token` galat, ya link purana ho chuka | `{ "message": "Link galat ya purana ho chuka hai" }` |
-
-Note:
-- Link sirf aik baar chalta hai (password badalte hi purana ho jata hai), aur kuch din baad bhi khatam ho jata hai.
-- Password badalne par purane login token delete ho jate hain. Frontend kamyabi par `localStorage` ka token saaf kare aur user ko login page par bheje.
-
-Frontend ke 2 pages: `/forgot-password` (email lo aur `forgot-password/` ko bhejo) aur `/reset-password` (upar wala). Login page par "Forgot password?" ka link bhi.

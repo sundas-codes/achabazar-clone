@@ -17,5 +17,13 @@ class Profile(models.Model):
     # null/blank=True: image zaroori nahi
     image = models.ImageField(upload_to="profiles/", null=True, blank=True)
 
+    ROLE_CHOICES = [
+        ("customer", "Customer"),
+        ("employee", "Employee"),
+    ]
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default="customer")
+
+    
     def __str__(self):
         return f"Profile of {self.user.username}"
+

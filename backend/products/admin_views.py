@@ -1,10 +1,15 @@
-
 from django.db.models import Q
-from rest_framework.response import Response
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAdminUser
+from rest_framework.response import Response
+
+from users.permissions import (
+    IsAdminOrEmployeeNoDelete,
+    IsAdminOrEmployeeReadOnly,
+    get_role,
+)
 
 from .admin_serializers import AdminCategorySerializer, AdminProductSerializer
 from .models import Category, Product
@@ -19,6 +24,8 @@ class AdminProductBase:
 
 
 class AdminProductListView(AdminProductBase, ListCreateAPIView):
+    permission_classes = [IsAdminOrEmployeeNoDelete]
+
     def get_queryset(self):
         # Admin ko saare products dikhte hain (unpublished bhi)
         queryset = Product.objects.select_related("category").order_by("-id")
@@ -42,10 +49,21 @@ class AdminProductListView(AdminProductBase, ListCreateAPIView):
 
 class AdminProductDetailView(AdminProductBase, RetrieveUpdateDestroyAPIView):
     queryset = Product.objects.select_related("category")
+    permission_classes = [IsAdminOrEmployeeNoDelete]
+
+    def update(self, request, *args, **kwargs):
+        # Employee sirf stock badal sakta hai, price waghera nahi
+        if get_role(request.user) == "employee":
+            if set(request.data.keys()) - {"stock"}:
+                return Response(
+                    {"message": "Employee sirf stock badal sakta hai"}, status=403
+                )
+        return super().update(request, *args, **kwargs)
 
 
 class AdminCategoryListView(AdminProductBase, ListCreateAPIView):
     serializer_class = AdminCategorySerializer
+    permission_classes = [IsAdminOrEmployeeReadOnly]
 
     def get_queryset(self):
         queryset = Category.objects.order_by("id")
@@ -68,6 +86,7 @@ class AdminCategoryListView(AdminProductBase, ListCreateAPIView):
 
 class AdminCategoryDetailView(AdminProductBase, RetrieveUpdateDestroyAPIView):
     serializer_class = AdminCategorySerializer
+    permission_classes = [IsAdminOrEmployeeReadOnly]
     queryset = Category.objects.all()
 
     def destroy(self, request, *args, **kwargs):
