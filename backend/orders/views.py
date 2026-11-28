@@ -8,6 +8,7 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from users.permissions import IsAdminOrEmployee
 
 from extras.coupon_utils import check_coupon
 from products.models import Product
@@ -229,7 +230,7 @@ def admin_order_to_dict(order):
 
 class AdminOrderListView(APIView):
     authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAdminUser]  # sirf staff
+    permission_classes = [IsAdminOrEmployee]  # admin aur employee
 
     def get(self, request):
         # prefetch_related: har order ke items aik hi baar me le aao (tez)
@@ -257,7 +258,7 @@ class AdminOrderListView(APIView):
 
 class AdminOrderDetailView(APIView):
     authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAdminOrEmployee]  # admin aur employee
 
     def patch(self, request, order_id):
         order = Order.objects.filter(id=order_id).first()

@@ -20,6 +20,7 @@ from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
 from .models import Profile
+from .permissions import get_role
 from .serializers import RegisterSerializer
 
 User = get_user_model()
@@ -75,6 +76,7 @@ def user_to_dict(user, request):
         "phone": profile.phone,
         "image": image,
         "is_staff": user.is_staff,
+        "role": get_role(user),
     }
 
 
