@@ -165,3 +165,4 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 
 # Reset ka link kis frontend par khulna chahiye
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', 'YAHAN_APNA_CLIENT_ID_PASTE_KARO')
