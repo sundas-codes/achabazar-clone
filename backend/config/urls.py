@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from users.admin_users import AdminUserDetailView, AdminUserListView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -31,6 +32,8 @@ urlpatterns = [
     path("api/sliders/", include("extras.public_urls")),
     path("api/coupons/", include("extras.coupon_urls")),
     path("api/campaigns/", include("extras.campaign_urls")),
+    path("api/admin/users/", AdminUserListView.as_view()),
+    path("api/admin/users/<int:pk>/", AdminUserDetailView.as_view()),
 ]
 
 if settings.DEBUG:

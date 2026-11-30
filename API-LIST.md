@@ -835,3 +835,13 @@ Campaign chal rahi ho to:
 Koi campaign na chal rahi ho to `{ "campaign": null }`, us waqt Eid Campaign wala hissa chhupa do.
 
 Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur heading = `campaign.name`. Agar do campaign chal rahi hon to jo pehle khatam ho wo aati hai.
+
+
+## Admin Users (sirf admin)
+
+GET /api/admin/users/        (?role=customer|employee|admin&search=text)
+Jawab: { "counts": {"customer": 5, "employee": 2, "admin": 1}, "users": [ {id, username, email, phone, role, joined} ] }
+
+PATCH /api/admin/users/<id>/
+Bhejo: { "role": "employee" } ya { "role": "customer" }
+Errors: 403 admin nahi, 404 user nahi, 400 khud ka role / admin ka role / galat role
