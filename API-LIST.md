@@ -170,7 +170,7 @@ Frontend ke 2 pages: `/forgot-password` (email lo aur `forgot-password/` ko bhej
 | `employee` | Jisay admin Django admin se employee banaye | Dashboard (sirf ginti), Orders, Products (neeche dekho) |
 | `admin` | Jis ka `is_staff` on ho | Sab kuch |
 
-Employee register se nahi banta. Django admin (`/admin/`) me user ke **Profile** me **Role = Employee** chunte hain (Staff status tick nahi karte).
+Employee register se nahi banta. Admin use Users page (`PATCH /api/admin/users/<id>/`) se employee banata hai, ya Django admin (`/admin/`) me user ke **Profile** me **Role = Employee** chun kar (Staff status tick nahi karte).
 
 ### Employee ko kya milta hai
 
@@ -351,7 +351,7 @@ Header (optional): `Authorization: Token <key>`. Token ho to order us user ka ba
 - `payment`: `cod` ya `card` (na likho to `cod`)
 - `customer.email` optional hai.
 - `items` me sirf product `id` aur `quantity`. Price aur total **server** khud database se nikalta hai (`discount_price` ho to wo, warna `price`).
-- Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "status": "pending" }`
+- Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "discount": 0.0, "coupon": "", "status": "pending" }`
 - Galat product id par `404`: `{ "message": "Product 99999 not found" }`
 - Kisi product ki price khali ho to `400`: `{ "message": "Product 5 has no price" }`
 - Galat data par `400`
@@ -392,6 +392,8 @@ Jawab (`200`): ek order (list nahi):
   "total": 360.0,
   "status": "pending",
   "payment": "cod",
+  "discount": 0.0,
+  "coupon": "",
   "items": [
     { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 2 }
   ]
@@ -839,9 +841,44 @@ Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur 
 
 ## Admin Users (sirf admin)
 
-GET /api/admin/users/        (?role=customer|employee|admin&search=text)
-Jawab: { "counts": {"customer": 5, "employee": 2, "admin": 1}, "users": [ {id, username, email, phone, role, joined} ] }
+Admin panel ke Users page ke liye. **Sirf admin** (employee aur customer ko `403`). Token zaroori hai (`Authorization: Token <key>`). Token na ho to `401`.
 
-PATCH /api/admin/users/<id>/
-Bhejo: { "role": "employee" } ya { "role": "customer" }
-Errors: 403 admin nahi, 404 user nahi, 400 khud ka role / admin ka role / galat role
+| URL | Method | Kaam |
+|---|---|---|
+| `/api/admin/users/` | `GET` | Saare users ki list aur ginti |
+| `/api/admin/users/<id>/` | `PATCH` | User ka role badlo |
+
+### GET `/api/admin/users/`
+
+Filters (optional, saath bhi chalte hain):
+
+| Query | Kaam |
+|---|---|
+| `?role=customer` | `customer`, `employee` ya `admin` |
+| `?search=nimra` | Username ya email se dhoondo |
+
+`counts` hamesha **sab** users ki ginti hoti hai (filter se nahi badalti). Naye users pehle.
+
+```json
+{
+  "counts": { "customer": 6, "employee": 1, "admin": 1 },
+  "users": [
+    { "id": 5, "username": "nimra", "email": "nimra@gmail.com", "phone": "",
+      "role": "employee", "joined": "2026-11-16T17:29:14+00:00" }
+  ]
+}
+```
+
+### PATCH `/api/admin/users/<id>/`
+
+Bhejo: `{ "role": "employee" }` ya `{ "role": "customer" }`. Jawab (`200`): us user ka naya role (upar wali `users` ki shakal, aik user).
+
+| Galti | Jawab |
+|---|---|
+| Admin nahi | `403` |
+| User nahi mila | `404` `{ "message": "User not found." }` |
+| Apna role badalna | `400` `{ "message": "You cannot change your own role." }` |
+| Admin ka role badalna | `400` `{ "message": "Admin role cannot be changed here." }` |
+| `role` customer/employee ke ilawa | `400` `{ "message": "Role must be 'customer' or 'employee'." }` |
+
+Admin banana is page se nahi hota (sirf Django admin se).
