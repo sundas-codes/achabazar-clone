@@ -24,6 +24,7 @@ def order_to_dict(order):
         "discount": float(order.discount),
         "coupon": order.coupon_code,
         "status": order.status,
+        "cancelled_by": order.cancelled_by,
         "payment": order.payment_method,
         "items": [
             {
@@ -39,6 +40,18 @@ def order_to_dict(order):
 
 def only_digits(text):
     return "".join(ch for ch in text if ch.isdigit())
+
+
+def restock_order(order):
+    # Cancel hone par stock wapas barhao aur sold kam karo
+    # (customer aur admin dono ke cancel me yehi kaam hota hai)
+    for item in order.items.all():
+        if item.product_id:  # product delete ho chuka ho to chhor do
+            Product.objects.filter(id=item.product_id).update(
+                stock=F("stock") + item.quantity,
+                # Greatest(.., 0): sold kabhi 0 se neeche nahi jata
+                sold=Greatest(F("sold") - item.quantity, Value(0)),
+            )
 
 
 class OrderCreateView(APIView):
@@ -162,6 +175,7 @@ class OrderCreateView(APIView):
                 "discount": float(order.discount),
                 "coupon": order.coupon_code,
                 "status": order.status,
+                "cancelled_by": order.cancelled_by,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -200,6 +214,63 @@ class OrderTrackView(APIView):
         return Response(order_to_dict(order))
 
 
+class OrderCancelView(APIView):
+    # Customer apna pending order khud cancel karta hai
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [AllowAny]
+
+    def post(self, request, order_ref):
+        if not request.user.is_authenticated:
+            return Response(
+                {"message": "Login required"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        # "AB-12" se 12 nikalo
+        ref = order_ref.strip().upper()
+        if not ref.startswith("AB-") or not ref[3:].isdigit():
+            return Response(
+                {"message": "Order not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Sirf apna order (kisi aur ka ho to 404, taake pata na chale ke wo maujood hai)
+        order = Order.objects.filter(id=int(ref[3:]), user=request.user).first()
+        if order is None:
+            return Response(
+                {"message": "Order not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if order.status == "cancelled":
+            return Response(
+                {"message": "This order is already cancelled."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if order.status != "pending":
+            return Response(
+                {"message": "Only pending orders can be cancelled."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            # Sirf tab badlo jab abhi bhi pending ho (do baar dabane par stock do baar wapas na jaye)
+            changed = Order.objects.filter(id=order.id, status="pending").update(
+                status="cancelled", cancelled_by="customer"
+            )
+            if changed:
+                restock_order(order)
+
+        if not changed:
+            return Response(
+                {"message": "Only pending orders can be cancelled."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        order.refresh_from_db()
+        return Response(order_to_dict(order))
+
+
 def admin_order_to_dict(order):
     # Admin ko customer ki poori detail chahiye (phone, address), is liye alag function
     return {
@@ -213,6 +284,7 @@ def admin_order_to_dict(order):
         "city": order.city,
         "payment": order.payment_method,
         "status": order.status,
+        "cancelled_by": order.cancelled_by,
         "total": float(order.total),
         "discount": float(order.discount),
         "coupon": order.coupon_code,
@@ -276,15 +348,10 @@ class AdminOrderDetailView(APIView):
             )
 
         with transaction.atomic():
-            # Pehli baar cancel ho raha hai: stock wapas karo aur sold kam karo
+            # Pehli baar cancel ho raha hai: stock wapas karo, sold kam karo
             if new_status == "cancelled" and order.status != "cancelled":
-                for item in order.items.all():
-                    if item.product_id:  # product delete ho chuka ho to chhor do
-                        Product.objects.filter(id=item.product_id).update(
-                            stock=F("stock") + item.quantity,
-                            # Greatest(.., 0): sold kabhi 0 se neeche nahi jata
-                            sold=Greatest(F("sold") - item.quantity, Value(0)),
-                        )
+                restock_order(order)
+                order.cancelled_by = "admin"
             order.status = new_status
             order.save()
 
