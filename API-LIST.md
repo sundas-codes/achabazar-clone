@@ -6,12 +6,13 @@ Zyada tar URLs `GET` hain (data dekhne ke liye). Auth aur Orders me `POST` bhi h
 
 ## Auth (register aur login)
 
-Dono `POST` hain (data bhejna hota hai). Body JSON me bhejo.
+Sab `POST` hain (data bhejna hota hai). Body JSON me bhejo.
 
 | URL | Kaam | Body me kya bhejna hai |
 |---|---|---|
 | `/api/auth/register/` | Naya account banana | `username`, `email`, `password` |
 | `/api/auth/login/` | Login karna | `username`, `password` |
+| `/api/auth/google/` | Google se login | `credential` |
 
 Username me **space nahi** chalta (sirf huroof, number aur `@ . + - _`). Password kam az kam 6 akshar. `email` **zaroori** hai: khali chhoda to `400` (`{ "email": ["This field may not be blank."] }`), aur wahi email pehle se registered ho to `This email is already registered`.
 
@@ -38,6 +39,16 @@ Galat password par login `400` deta hai:
 ```json
 { "non_field_errors": ["Unable to log in with provided credentials."] }
 ```
+
+### Google login
+
+`POST /api/auth/google/`. Token ki zaroorat nahi.
+
+Bhejo: `{ "credential": "<Google ka ID token>" }`
+
+Kamyab (`200`): `{ "token": "...", "user": { "id", "username", "email" } }` (normal login jaisa). Naya email ho to customer account ban jata hai.
+
+Errors: `400` `{ "message": "Google login failed" }` (token ghalat), `400` agar `credential` na ho, `503` agar server par `GOOGLE_CLIENT_ID` set nahi.
 
 ### Token kaise istemal karna hai
 
@@ -326,6 +337,7 @@ Galat naam diya to sort ignore hota hai (normal list aati hai). Sab filters aik 
 | `/api/orders/` | `POST` | Naya order (guest ya login wala) |
 | `/api/orders/` | `GET` | Login user ke apne orders (token zaroori) |
 | `/api/orders/track/` | `GET` | Order number aur phone se order track karo (login zaroori nahi) |
+| `/api/orders/<id>/cancel/` | `POST` | Apna pending order cancel karo (token zaroori) |
 
 ### POST `/api/orders/`
 
@@ -351,7 +363,7 @@ Header (optional): `Authorization: Token <key>`. Token ho to order us user ka ba
 - `payment`: `cod` ya `card` (na likho to `cod`)
 - `customer.email` optional hai.
 - `items` me sirf product `id` aur `quantity`. Price aur total **server** khud database se nikalta hai (`discount_price` ho to wo, warna `price`).
-- Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "discount": 0.0, "coupon": "", "status": "pending" }`
+- Jawab (`201`): `{ "id": "AB-1", "date": "...", "total": 540.0, "discount": 0.0, "coupon": "", "status": "pending", "cancelled_by": "" }`
 - Galat product id par `404`: `{ "message": "Product 99999 not found" }`
 - Kisi product ki price khali ho to `400`: `{ "message": "Product 5 has no price" }`
 - Galat data par `400`
@@ -370,7 +382,10 @@ Misaal jawab:
     "id": "AB-3",
     "date": "2026-11-13T08:53:33Z",
     "total": 540.0,
+    "discount": 0.0,
+    "coupon": "",
     "status": "pending",
+    "cancelled_by": "",
     "payment": "cod",
     "items": [
       { "productId": 2, "name": "Banana 1 Dozen", "price": 180.0, "quantity": 1 }
@@ -391,6 +406,7 @@ Jawab (`200`): ek order (list nahi):
   "date": "2026-11-16T17:31:37Z",
   "total": 360.0,
   "status": "pending",
+  "cancelled_by": "",
   "payment": "cod",
   "discount": 0.0,
   "coupon": "",
@@ -444,6 +460,7 @@ Jawab (`200`): orders ki list:
     "city": "Lahore",
     "payment": "cod",
     "status": "pending",
+    "cancelled_by": "",
     "total": 360.0,
     "discount": 0.0,
     "coupon": "",
@@ -461,6 +478,7 @@ Body: `{ "status": "processing" }`
 - Jawab (`200`): update hua order (upar wali shakal, aik order).
 - Galat status par `400`: `{ "message": "Invalid status" }`
 - Galat order id par `404`: `{ "message": "Order not found" }`
+- `status` `"cancelled"` karne par `cancelled_by` `"admin"` ho jata hai.
 
 ### Frontend ke admin page se mapping
 
@@ -777,6 +795,19 @@ Admin ka jawab dost ke `DashboardData` jaisi shakal ka hai, seedha laga sakte ho
 - Order **cancel** karne par stock wapas barh jata hai aur `sold` kam hota hai.
 - Cancelled order dobara active nahi ho sakta: `400 {"message": "Cancelled order dobara active nahi ho sakta"}`
 
+### Order cancel (customer)
+
+`POST /api/orders/<id>/cancel/` (jaise `/api/orders/AB-12/cancel/`). Token zaroori (`Authorization: Token <key>`), body khali.
+
+- Sirf apna order. Kisi aur ka ho to `404` `{ "message": "Order not found" }`.
+- Sirf `pending` order. Warna `400` `{ "message": "Only pending orders can be cancelled." }` (pehle se cancelled ho to `"This order is already cancelled."`).
+- Token ke baghair `401` `{ "message": "Login required" }`.
+- Kamyab (`200`): updated order (GET `/api/orders/` ke aik order ki shakal), `status` `"cancelled"`, `cancelled_by` `"customer"`. Stock wapas barh jata hai aur `sold` kam hota hai.
+
+### cancelled_by
+
+Har order me `cancelled_by` aata hai: `"customer"` (customer ne cancel kiya), `"admin"` (admin ya employee ne `PATCH /api/admin/orders/<id>/` se cancel kiya) ya `""` (cancel nahi hua, ya purana order). Ye field order list, track, admin orders aur admin PATCH, sab me hai.
+
 ## Coupons (checkout par)
 
 ### 1. Coupon check karna (Apply button)
@@ -837,7 +868,6 @@ Campaign chal rahi ho to:
 Koi campaign na chal rahi ho to `{ "campaign": null }`, us waqt Eid Campaign wala hissa chhupa do.
 
 Frontend: Countdown ka `targetDate` = `` `${campaign.end_date}T23:59:59` `` aur heading = `campaign.name`. Agar do campaign chal rahi hon to jo pehle khatam ho wo aati hai.
-
 
 ## Admin Users (sirf admin)
 
